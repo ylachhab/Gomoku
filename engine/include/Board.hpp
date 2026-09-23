@@ -4,37 +4,59 @@
 #include "iostream"
 #include "array"
 
-const int BOARD_SIZE = 5;
+const int BOARD_SIZE = 19;
 const int BOARD_AREA = BOARD_SIZE * BOARD_SIZE;
 
-enum class CellState {
+enum class CellPlayer
+{
     Empty,
     Black,
     White
 };
 
-class Board {
-    private:
-        std::array<CellState, BOARD_AREA> cell{};
-        static const int getIndex(int row, int column) {
-            if (row < 0 || row >= BOARD_SIZE || column < 0 || column >= BOARD_SIZE) {
-                throw std::out_of_range("Row or column is out of bounds");
-            }
-            return row * BOARD_SIZE + column;
+class Board
+{
+private:
+    std::array<CellPlayer, BOARD_AREA> cell{};
+    static const int getIndex(int row, int column)
+    {
+        if (!isInside(row, column))
+        {
+            throw std::out_of_range("Row or column is out of bounds");
         }
-    public:
-        CellState getCell(int row, int column) const {
-            return cell.at(getIndex(row, column));
-        }
+        return row * BOARD_SIZE + column;
+    }
 
-        void setCell(int row, int column, CellState state) {
-            cell.at(getIndex(row, column)) = state;
-        }
+public:
+    static bool isInside(int row, int column)
+    {
+        return row >= 0 && row < BOARD_SIZE &&
+               column >= 0 && column < BOARD_SIZE;
+    }
+    CellPlayer getCell(int row, int column) const
+    {
+        return cell.at(getIndex(row, column));
+    }
 
-        std::array<CellState, BOARD_AREA> getCells() const {
-            return cell;
-        }
+    void setCell(int row, int column, CellPlayer player)
+    {
+        cell.at(getIndex(row, column)) = player;
+    }
 
+    bool isEmptyCell(int row, int column) const
+    {
+        return isInside(row, column) && getCell(row, column) == CellPlayer::Empty;
+    }
+
+    bool placeStone(int row, int column, CellPlayer player)
+    {
+        if (!isEmptyCell(row, column))
+        {
+            return false;
+        }
+        setCell(row, column, player);
+        return true;
+    }
 };
 
 #endif // BOARD_HPP
