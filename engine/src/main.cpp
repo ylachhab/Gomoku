@@ -42,8 +42,31 @@ int main()
     // board.placeStone(3, 3, CellPlayer::White);
     // board.placeStone(2, 2, CellPlayer::White);
     // board.placeStone(1, 1, CellPlayer::White);
-    // board.placeStone(0, 0, CellPlayer::White);
-    std::cout << Rules::hasFive(board, 4, 1, CellPlayer::White) << '\n';
+    // std::cout << Rules::hasFive(board, 4, 1, CellPlayer::White) << '\n';
+
+    // horizontal
+    // board.placeStone(4, 1, CellPlayer::Black);
+    // board.placeStone(4, 2, CellPlayer::White);
+    // board.placeStone(4, 3, CellPlayer::White);
+    // board.placeStone(4, 4, CellPlayer::Black);
+
+    // vertical
+    // board.placeStone(4, 2, CellPlayer::Black);
+    // board.placeStone(3, 2, CellPlayer::White);
+    // board.placeStone(2, 2, CellPlayer::White);
+    // board.placeStone(1, 2, CellPlayer::Black);
+    
+    // diagonal
+    // board.placeStone(4, 2, CellPlayer::Black);
+    // board.placeStone(3, 3, CellPlayer::White);
+    // board.placeStone(2, 4, CellPlayer::White);
+    // board.placeStone(1, 5, CellPlayer::Black);
+    
+    board.placeStone(4, 2, CellPlayer::Black);
+    board.placeStone(3, 3, CellPlayer::White);
+    board.placeStone(2, 4, CellPlayer::White);
+    board.placeStone(1, 5, CellPlayer::Black);
+    std::cout << Rules::isCaptured(board, 4, 2, CellPlayer::Black) << '\n';
     for (int i = 0; i < BOARD_SIZE; i++)
     {
         for (int j = 0; j < BOARD_SIZE; j++)
