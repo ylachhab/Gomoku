@@ -32,17 +32,17 @@ int main()
     // board.placeStone(9, 3, CellPlayer::White);
 
     //diagonal
-    board.placeStone(1, 4, CellPlayer::White);
-    board.placeStone(2, 3, CellPlayer::White);
-    board.placeStone(3, 2, CellPlayer::White);
-    board.placeStone(4, 1, CellPlayer::White);
-    board.placeStone(5, 0, CellPlayer::White);
+    // board.placeStone(1, 4, CellPlayer::White);
+    // board.placeStone(2, 3, CellPlayer::White);
+    // board.placeStone(3, 2, CellPlayer::White);
+    // board.placeStone(4, 1, CellPlayer::White);
+    // board.placeStone(5, 0, CellPlayer::White);
 
-    board.placeStone(4, 4, CellPlayer::White);
-    board.placeStone(3, 3, CellPlayer::White);
-    board.placeStone(2, 2, CellPlayer::White);
-    board.placeStone(1, 1, CellPlayer::White);
-    board.placeStone(0, 0, CellPlayer::White);
+    // board.placeStone(4, 4, CellPlayer::White);
+    // board.placeStone(3, 3, CellPlayer::White);
+    // board.placeStone(2, 2, CellPlayer::White);
+    // board.placeStone(1, 1, CellPlayer::White);
+    // board.placeStone(0, 0, CellPlayer::White);
     std::cout << Rules::hasFive(board, 4, 1, CellPlayer::White) << '\n';
     for (int i = 0; i < BOARD_SIZE; i++)
     {
