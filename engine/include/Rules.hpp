@@ -94,9 +94,8 @@ public:
                 capturedPairs++;
             }
         }
-        if (capturedPairs > 0)
-            return capturedPairs;
-        return 0;
+        
+        return capturedPairs;
     }
 };
 

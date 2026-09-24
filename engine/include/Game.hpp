@@ -3,14 +3,14 @@
 
 #include "Board.hpp"
 #include "Rules.hpp"
-#include <iostream>
+#include <string>
 
 enum class GameStatus
 {
     Playing,
     BlackWon,
     WhiteWon,
-    Drow
+    Draw
 };
 
 class Game
@@ -18,14 +18,35 @@ class Game
 private:
     Board board;
     CellPlayer player = CellPlayer::Black;
-    int blackCapturedStone = 0;
-    int whiteCapturedStone = 0;
+    int blackCapturedStones = 0;
+    int whiteCapturedStones = 0;
     CellPlayer winner = CellPlayer::Empty;
     GameStatus status = GameStatus::Playing;
 
+    void switchPlayer()
+    {
+        if (player == CellPlayer::Black)
+            player = CellPlayer::White;
+        else
+            player = CellPlayer::Black;
+    }
+    bool isDraw(const Board &board)
+    {
+        for (int i = 0; i < BOARD_SIZE; i++)
+        {
+            for (int j = 0; j < BOARD_SIZE; j++)
+            {
+                if (board.isEmptyCell(i, j))
+                    return false;
+            }
+        }
+        return true;
+    }
+
 public:
     //----Getters----
-    std::string getCurrentPlayer() const {
+    std::string getCurrentPlayer() const
+    {
         if (player == CellPlayer::Black)
             return "Black";
         else if (player == CellPlayer::White)
@@ -33,7 +54,8 @@ public:
         else
             return "Empty";
     }
-    std::string getWinner() const {
+    std::string getWinner() const
+    {
         if (winner == CellPlayer::Black)
             return "Black";
         else if (winner == CellPlayer::White)
@@ -41,7 +63,8 @@ public:
         else
             return "Empty";
     }
-    std::string getStatus() const {
+    std::string getStatus() const
+    {
         if (status == GameStatus::Playing)
             return "Playing";
         else if (status == GameStatus::BlackWon)
@@ -51,23 +74,17 @@ public:
         else
             return "Draw";
     }
-    int getBlackCapturedStones() const {
-        return blackCapturedStone;
+    int getBlackCapturedStones() const
+    {
+        return blackCapturedStones;
     }
-    int getWhiteCapturedStones() const {
-        return whiteCapturedStone;
+    int getWhiteCapturedStones() const
+    {
+        return whiteCapturedStones;
     }
     const Board &getBoard() const
     {
         return board;
-    }
-
-    void switchPlayer()
-    {
-        if (player == CellPlayer::Black)
-            player = CellPlayer::White;
-        else if (player == CellPlayer::White)
-            player = CellPlayer::Black;
     }
 
     bool playMove(int row, int column)
@@ -78,23 +95,29 @@ public:
         if (!board.placeStone(row, column, player))
             return false;
 
-        bool wonByAlignment = Rules::hasFive(board, row, column, player);
-
         int capturedPairs = Rules::applyCaptures(board, row, column, player);
         if (player == CellPlayer::Black)
-            blackCapturedStone += capturedPairs * 2;
-        else if (player == CellPlayer::White)
-            whiteCapturedStone += capturedPairs * 2;
+            blackCapturedStones += capturedPairs * 2;
+        else
+            whiteCapturedStones += capturedPairs * 2;
 
-        bool wonByCapture = blackCapturedStone >= 10 || whiteCapturedStone >= 10;
+        bool wonByCapture = blackCapturedStones >= 10 || whiteCapturedStones >= 10;
+
+        bool wonByAlignment = Rules::hasFive(board, row, column, player);
 
         if (wonByAlignment || wonByCapture)
         {
             winner = player;
             if (player == CellPlayer::Black)
                 status = GameStatus::BlackWon;
-            if (player == CellPlayer::White)
+            else
                 status = GameStatus::WhiteWon;
+            return true;
+        }
+
+        if (isDraw(board))
+        {
+            status = GameStatus::Draw;
             return true;
         }
         switchPlayer();

@@ -50,7 +50,7 @@ public:
 
     bool placeStone(int row, int column, CellPlayer player)
     {
-        if (!isEmptyCell(row, column))
+        if (player == CellPlayer::Empty || !isEmptyCell(row, column))
         {
             return false;
         }
