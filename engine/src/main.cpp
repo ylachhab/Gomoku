@@ -1,6 +1,7 @@
 #include <iostream>
 #include "../include/Board.hpp"
 #include "../include/Rules.hpp"
+#include "../include/Game.hpp"
 
 char printMoves(CellPlayer state)
 {
@@ -14,81 +15,29 @@ char printMoves(CellPlayer state)
 
 int main()
 {
-    Board board;
-    // horizontal
-    //  board.placeStone(4, 3, CellPlayer::White);
-    //  board.placeStone(4, 4, CellPlayer::White);
-    //  board.placeStone(4, 5, CellPlayer::White);
-    //  board.placeStone(4, 6, CellPlayer::White);
-    //  board.placeStone(4, 7, CellPlayer::White);
-    //  board.placeStone(4, 8, CellPlayer::White);
+    Game game;
+    const Board& board = game.getBoard();
+    game.playMove(0, 0);
+    game.playMove(0, 1);
+    game.playMove(1, 0);
+    game.playMove(0, 2);
+    game.playMove(2, 0);
+    game.playMove(0, 4);
+    game.playMove(0, 3);
+    game.playMove(3, 0);
+    game.playMove(4, 0);
+    game.playMove(0, 6);
+    game.playMove(5, 0);
+    game.playMove(6, 0);
+    game.playMove(5, 0);
+    game.playMove(0, 7);
+    game.playMove(4, 0);
 
-    // vertical
-    //  board.placeStone(4, 3, CellPlayer::White);
-    //  board.placeStone(5, 3, CellPlayer::White);
-    //  board.placeStone(6, 3, CellPlayer::White);
-    //  board.placeStone(7, 3, CellPlayer::White);
-    //  board.placeStone(8, 3, CellPlayer::White);
-    //  board.placeStone(9, 3, CellPlayer::White);
-
-    // diagonal
-    //  board.placeStone(1, 4, CellPlayer::White);
-    //  board.placeStone(2, 3, CellPlayer::White);
-    //  board.placeStone(3, 2, CellPlayer::White);
-    //  board.placeStone(4, 1, CellPlayer::White);
-    //  board.placeStone(5, 0, CellPlayer::White);
-
-    // board.placeStone(4, 4, CellPlayer::White);
-    // board.placeStone(3, 3, CellPlayer::White);
-    // board.placeStone(2, 2, CellPlayer::White);
-    // board.placeStone(1, 1, CellPlayer::White);
-    // board.placeStone(0, 0, CellPlayer::White);
-    // std::cout << Rules::hasFive(board, 4, 4, CellPlayer::White) << '\n';
-
-    // horizontal
-    // board.placeStone(4, 1, CellPlayer::Black);
-    board.placeStone(4, 2, CellPlayer::Black);
-    board.placeStone(4, 3, CellPlayer::White);
-    board.placeStone(4, 4, CellPlayer::White);
-    board.placeStone(4, 5, CellPlayer::Black);
-    
-    board.placeStone(4, 8, CellPlayer::Black);
-    board.placeStone(4, 7, CellPlayer::White);
-    board.placeStone(4, 6, CellPlayer::White);
-    // board.placeStone(4, 5, CellPlayer::Black);
-
-    // vertical
-    // board.placeStone(4, 5, CellPlayer::Black);
-    board.placeStone(3, 5, CellPlayer::White);
-    board.placeStone(2, 5, CellPlayer::White);
-    board.placeStone(1, 5, CellPlayer::Black);
-    
-    // board.placeStone(4, 5, CellPlayer::Black);
-    board.placeStone(5, 5, CellPlayer::White);
-    board.placeStone(6, 5, CellPlayer::White);
-    board.placeStone(7, 5, CellPlayer::Black);
-
-    // diagonal
-    // board.placeStone(4, 5, CellPlayer::Black);
-    board.placeStone(3, 6, CellPlayer::White);
-    board.placeStone(2, 7, CellPlayer::White);
-    board.placeStone(1, 8, CellPlayer::Black);
-
-    // board.placeStone(4, 5, CellPlayer::Black);
-    board.placeStone(5, 6, CellPlayer::White);
-    board.placeStone(6, 7, CellPlayer::White);
-    board.placeStone(7, 8, CellPlayer::Black);
-    
-    // board.placeStone(4, 5, CellPlayer::Black);
-    board.placeStone(3, 4, CellPlayer::White);
-    board.placeStone(2, 3, CellPlayer::White);
-    board.placeStone(1, 2, CellPlayer::Black);
-
-    // board.placeStone(4, 5, CellPlayer::Black);
-    board.placeStone(5, 4, CellPlayer::White);
-    board.placeStone(6, 3, CellPlayer::White);
-    board.placeStone(7, 2, CellPlayer::Black);
-    std::cout << Rules::applyCaptures(board, 4, 5, CellPlayer::Black) << '\n';
+    std::cout << "Current Player: " << game.getCurrentPlayer() << std::endl;
+    std::cout << "Game Status:    " << game.getStatus() << std::endl;
+    std::cout << "Black Captured: " << game.getBlackCapturedStones() << std::endl;
+    std::cout << "White Captured: " << game.getWhiteCapturedStones() << std::endl;
+    std::cout << "Winner:         " << game.getWinner() << std::endl << std::endl;
     for (int i = 0; i < BOARD_SIZE; i++)
     {
         for (int j = 0; j < BOARD_SIZE; j++)
@@ -97,5 +46,6 @@ int main()
         }
         std::cout << '\n';
     }
+    
     return 0;
 }
