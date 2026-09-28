@@ -35,32 +35,6 @@ private:
             return true;
         return false;
     }
-    // static bool countForFreeThrees(const Board &board, int row, int column,
-    //                                int rowStep, int columnStep, CellPlayer player)
-    // {
-    //     int count = 0;
-    //     bool is = false;
-
-    //     if (Board::isInside(row - rowStep, column - columnStep) && board.getCell(row - rowStep, column - columnStep) == CellPlayer::Empty)
-    //     {
-
-    //         is = true;
-    //     }
-
-    //     while (Board::isInside(row, column) && board.getCell(row, column) == player && count != 2)
-    //     {
-
-    //         count++;
-    //         row += rowStep;
-    //         column += columnStep;
-    //     }
-
-    //     if (Board::isInside(row, column) && board.getCell(row, column) == CellPlayer::Empty && is == true && count == 2)
-    //     {
-    //         return true;
-    //     }
-    //     return false;
-    // }
 
     static bool createsOpenFour(
         const Board &board,
@@ -78,7 +52,7 @@ private:
                 Empty Player Player Player Player Empty
         */
 
-        for (int startOffset = -5; startOffset <= 0; startOffset++)
+        for (int startOffset = -4; startOffset <= -1; startOffset++)
         {
             // Both moves must be among the four stones, not the empty ends.
             bool containsOriginalMove =
@@ -140,7 +114,7 @@ private:
             a free-three on this axis.
         */
 
-        for (int offset = -4; offset <= 4; offset++)
+        for (int offset = -3; offset <= 3; offset++)
         {
 
             if (offset == 0)

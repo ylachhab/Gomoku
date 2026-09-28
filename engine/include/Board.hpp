@@ -18,7 +18,7 @@ class Board
 {
 private:
     std::array<CellPlayer, BOARD_AREA> cell{};
-    static const int getIndex(int row, int column)
+    static int getIndex(int row, int column)
     {
         if (!isInside(row, column))
         {
