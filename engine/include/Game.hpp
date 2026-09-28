@@ -92,6 +92,12 @@ public:
         if (status != GameStatus::Playing)
             return false;
 
+        if (!Board::isInside(row, column) || !board.isEmptyCell(row, column))
+            return false;
+        
+        if (Rules::createsDoubleFreeThree(board, row, column, player))
+            return false;
+
         if (!board.placeStone(row, column, player))
             return false;
 
