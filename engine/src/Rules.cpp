@@ -1,4 +1,4 @@
-#include "Rules.hpp"
+#include "../include/Rules.hpp"
 #include <algorithm>
 
 Rules::Rules(){
