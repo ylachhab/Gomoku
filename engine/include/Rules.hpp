@@ -35,6 +35,18 @@ private:
             return true;
         return false;
     }
+    static bool checkCaptureBreakFive(const Board &board, int row, int column,
+                                      int rowStep, int columnStep, CellPlayer player, CellPlayer opponent)
+    {
+
+        if (Board::isInside(row, column) && Board::isInside(row + rowStep, column + columnStep) && Board::isInside(row + 2 * rowStep, column + 2 * columnStep) &&
+            Board::isInside(row - 1 * rowStep, column - 1 * columnStep) && board.getCell(row, column) == player && board.getCell(row + rowStep, column + columnStep) == player &&
+            board.getCell(row + 2 * rowStep, column + 2 * columnStep) == opponent && board.getCell(row - 1 * rowStep, column - 1 * columnStep) == CellPlayer::Empty)
+        {
+            return true;
+        }
+        return false;
+    }
 
     static bool createsOpenFour(
         const Board &board,
@@ -118,7 +130,7 @@ private:
         {
 
             if (offset == 0)
-                continue; // The proposed move is already here.
+                continue;
 
             int extensionRow = row + offset * rowStep;
             int extensionColumn = column + offset * columnStep;
@@ -151,6 +163,84 @@ private:
     }
 
 public:
+    static char printMoves(CellPlayer state)
+    {
+        if (state == CellPlayer::Black)
+            return 'B';
+        else if (state == CellPlayer::White)
+            return 'W';
+        else
+            return '-';
+    }
+
+
+    static bool canBreakFive(const Board &board, int row, int column, CellPlayer player, CellPlayer opponent) {
+        if (!Rules::hasFive(board, row, column, player))
+            return false;
+        
+    }
+
+
+    // static bool canBreakFive(const Board &board, int row, int column,
+    //                          CellPlayer aligner, CellPlayer defender)
+    // {
+    //     Board simulatedBoard = board;
+    //     simulatedBoard.setCell(row, column, aligner);
+
+    //     for (int i = 0; i < BOARD_SIZE; i++)
+    //     {
+    //         for (int j = 0; j < BOARD_SIZE; j++)
+    //         {
+    //             std::cout << printMoves(simulatedBoard.getCell(i, j));
+    //         }
+    //         std::cout << '\n';
+    //     }
+    //     const int directions[][2] = {
+    //         {0, 1},
+    //         {1, 0},
+    //         {1, 1},
+    //         {1, -1}};
+    //     for (const auto &alignmentDirection : directions)
+    //     {
+    //         int count = countDirection(simulatedBoard, row, column,
+    //                                    alignmentDirection[0], alignmentDirection[1], aligner);
+    //         count += countDirection(simulatedBoard, row - alignmentDirection[0], column - alignmentDirection[1],
+    //                                 -alignmentDirection[0], -alignmentDirection[1], aligner);
+
+    //         int rowStep = alignmentDirection[0];
+    //         int columnStep = alignmentDirection[1];
+    //         std::cout << "step (" << rowStep << ", " << columnStep << ")" << std::endl;
+    //         count = 0;
+    //         for (const auto &captureDirection : directions)
+    //         {
+    //             // Find the start of the contiguous run containing (row, column).
+    //             int startRow = row, startColumn = column;
+    //             while (Board::isInside(startRow - rowStep, startColumn - columnStep) &&
+    //                    simulatedBoard.getCell(startRow - rowStep, startColumn - columnStep) == aligner)
+    //             {
+    //                 startRow -= rowStep;
+    //                 startColumn -= columnStep;
+    //             }
+
+    //             int r = startRow, c = startColumn;
+    //             while (Board::isInside(r, c) && simulatedBoard.getCell(r, c) == aligner)
+    //             {
+    //                 bool canCapture = checkCaptureBreakFive(simulatedBoard, r, c,
+    //                                                         captureDirection[0], captureDirection[1], aligner, defender) ||
+    //                                   checkCaptureBreakFive(simulatedBoard, r, c,
+    //                                                         -captureDirection[0], -captureDirection[1], aligner, defender);
+
+    //                 if (canCapture)
+    //                 {
+    //                     return true;
+    //                 }
+    //                 // r += rowStep;
+    //                 // c += columnStep;
+    //             }
+    //         }
+    //     }
+    //     return false;
+    // }
     static bool hasFive(const Board &board, int row, int column, CellPlayer player)
     {
         if (!Board::isInside(row, column) || board.getCell(row, column) != player)

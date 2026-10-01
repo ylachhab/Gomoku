@@ -87,15 +87,26 @@ public:
         return board;
     }
 
+    static bool isLegalMove(const Board &board, int row, int column, CellPlayer player)
+    {
+        if (!Board::isInside(row, column) || !board.isEmptyCell(row, column))
+            return false;
+
+        Board simulatedBoard = board;
+        simulatedBoard.setCell(row, column, player);
+        if (Rules::applyCaptures(simulatedBoard, row, column, player) > 0)
+            return true;
+        if (Rules::createsDoubleFreeThree(board, row, column, player))
+            return false;
+        return true;
+    }
+
     bool playMove(int row, int column)
     {
         if (status != GameStatus::Playing)
             return false;
-
-        if (!Board::isInside(row, column) || !board.isEmptyCell(row, column))
-            return false;
         
-        if (Rules::createsDoubleFreeThree(board, row, column, player))
+        if (!isLegalMove(board, row, column, player))
             return false;
 
         if (!board.placeStone(row, column, player))
@@ -111,7 +122,9 @@ public:
 
         bool wonByAlignment = Rules::hasFive(board, row, column, player);
 
-        if (wonByAlignment || wonByCapture)
+        bool wonByBreakFive = Rules::canBreakFive(board, row, column, player, (player == CellPlayer::Black) ? CellPlayer::White : CellPlayer::Black);
+
+        if ((wonByAlignment && !wonByBreakFive) || wonByCapture)
         {
             winner = player;
             if (player == CellPlayer::Black)
