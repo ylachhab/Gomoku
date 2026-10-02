@@ -22,6 +22,7 @@ private:
     int whiteCapturedStones = 0;
     CellPlayer winner = CellPlayer::Empty;
     GameStatus status = GameStatus::Playing;
+    CellPlayer pendingAlignmentWinner = CellPlayer::Empty;
 
     void switchPlayer()
     {
@@ -41,6 +42,15 @@ private:
             }
         }
         return true;
+    }
+
+    void declareWinner(CellPlayer WinningPlayer)
+    {
+        winner = WinningPlayer;
+        if (WinningPlayer == CellPlayer::Black)
+            status = GameStatus::BlackWon;
+        else if (WinningPlayer == CellPlayer::White)
+            status = GameStatus::WhiteWon;
     }
 
 public:
@@ -105,12 +115,14 @@ public:
     {
         if (status != GameStatus::Playing)
             return false;
-        
+
         if (!isLegalMove(board, row, column, player))
             return false;
 
         if (!board.placeStone(row, column, player))
             return false;
+
+        CellPlayer opponent = (player == CellPlayer::Black) ? CellPlayer::White : CellPlayer::Black;
 
         int capturedPairs = Rules::applyCaptures(board, row, column, player);
         if (player == CellPlayer::Black)
@@ -118,20 +130,35 @@ public:
         else
             whiteCapturedStones += capturedPairs * 2;
 
-        bool wonByCapture = blackCapturedStones >= 10 || whiteCapturedStones >= 10;
+        bool wonByCapture = player == CellPlayer::Black ? blackCapturedStones >= 10 : whiteCapturedStones >= 10;
+
+        if (wonByCapture)
+        {
+            declareWinner(player);
+            return true;
+        }
+
+        if (pendingAlignmentWinner != CellPlayer::Empty)
+        {
+            if (Rules::hasAnyFive(board, pendingAlignmentWinner))
+            {
+                declareWinner(pendingAlignmentWinner);
+                return true;
+            }
+            pendingAlignmentWinner = CellPlayer::Empty;
+        }
 
         bool wonByAlignment = Rules::hasFive(board, row, column, player);
 
-        bool wonByBreakFive = Rules::canBreakFive(board, row, column, player, (player == CellPlayer::Black) ? CellPlayer::White : CellPlayer::Black);
-
-        if ((wonByAlignment && !wonByBreakFive) || wonByCapture)
+        if (wonByAlignment)
         {
-            winner = player;
-            if (player == CellPlayer::Black)
-                status = GameStatus::BlackWon;
-            else
-                status = GameStatus::WhiteWon;
-            return true;
+            bool canBreakAlignment = Rules::canBreakFive(board, row, column, player, opponent);
+            if (!canBreakAlignment)
+            {
+                declareWinner(player);
+                return true;
+            }
+            pendingAlignmentWinner = player;
         }
 
         if (isDraw(board))

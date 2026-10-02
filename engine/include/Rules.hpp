@@ -2,6 +2,7 @@
 #define RULES_HPP
 
 #include <iostream>
+#include <vector>
 #include "Board.hpp"
 
 class Rules
@@ -163,84 +164,119 @@ private:
     }
 
 public:
-    static char printMoves(CellPlayer state)
+    static bool hasAnyFive(const Board &board, CellPlayer player)
     {
-        if (state == CellPlayer::Black)
-            return 'B';
-        else if (state == CellPlayer::White)
-            return 'W';
-        else
-            return '-';
-    }
-
-
-    static bool canBreakFive(const Board &board, int row, int column, CellPlayer player, CellPlayer opponent) {
-        if (!Rules::hasFive(board, row, column, player))
+        if (player == CellPlayer::Empty)
             return false;
-        
+
+        for (int row = 0; row < BOARD_SIZE; row++)
+        {
+            for (int column = 0; column < BOARD_SIZE; column++)
+            {
+                if (board.getCell(row, column) == player && hasFive(board, row, column, player))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
+    static void foundFiveStones(const Board &board, CellPlayer player, std::vector<std::pair<int, int>> &foundFiveStones)
+    {
+        for (int row = 0; row < BOARD_SIZE; row++)
+        {
+            for (int column = 0; column < BOARD_SIZE; column++)
+            {
+                if (board.getCell(row, column) == player &&
+                    hasFive(board, row, column, player))
+                {
+                    foundFiveStones.push_back(std::make_pair(row, column));
+                }
+            }
+        }
+    }
 
-    // static bool canBreakFive(const Board &board, int row, int column,
-    //                          CellPlayer aligner, CellPlayer defender)
+    // static bool canBreakFive(
+    //     const Board &board,
+    //     int row,
+    //     int column,
+    //     CellPlayer player,
+    //     CellPlayer opponent)
     // {
-    //     Board simulatedBoard = board;
-    //     simulatedBoard.setCell(row, column, aligner);
+    //     if (!hasFive(board, row, column, player))
+    //         return false;
 
-    //     for (int i = 0; i < BOARD_SIZE; i++)
+    //     if (player == CellPlayer::Empty ||
+    //         opponent == CellPlayer::Empty ||
+    //         player == opponent)
     //     {
-    //         for (int j = 0; j < BOARD_SIZE; j++)
-    //         {
-    //             std::cout << printMoves(simulatedBoard.getCell(i, j));
-    //         }
-    //         std::cout << '\n';
+    //         return false;
     //     }
-    //     const int directions[][2] = {
-    //         {0, 1},
-    //         {1, 0},
-    //         {1, 1},
-    //         {1, -1}};
-    //     for (const auto &alignmentDirection : directions)
-    //     {
-    //         int count = countDirection(simulatedBoard, row, column,
-    //                                    alignmentDirection[0], alignmentDirection[1], aligner);
-    //         count += countDirection(simulatedBoard, row - alignmentDirection[0], column - alignmentDirection[1],
-    //                                 -alignmentDirection[0], -alignmentDirection[1], aligner);
 
-    //         int rowStep = alignmentDirection[0];
-    //         int columnStep = alignmentDirection[1];
-    //         std::cout << "step (" << rowStep << ", " << columnStep << ")" << std::endl;
-    //         count = 0;
-    //         for (const auto &captureDirection : directions)
+    //     for (int candidateRow = 0; candidateRow < BOARD_SIZE; candidateRow++)
+    //     {
+    //         for (int candidateColumn = 0; candidateColumn < BOARD_SIZE; candidateColumn++)
     //         {
-    //             // Find the start of the contiguous run containing (row, column).
-    //             int startRow = row, startColumn = column;
-    //             while (Board::isInside(startRow - rowStep, startColumn - columnStep) &&
-    //                    simulatedBoard.getCell(startRow - rowStep, startColumn - columnStep) == aligner)
+    //             if (!board.isEmptyCell(candidateRow, candidateColumn))
     //             {
-    //                 startRow -= rowStep;
-    //                 startColumn -= columnStep;
+    //                 continue;
     //             }
 
-    //             int r = startRow, c = startColumn;
-    //             while (Board::isInside(r, c) && simulatedBoard.getCell(r, c) == aligner)
-    //             {
-    //                 bool canCapture = checkCaptureBreakFive(simulatedBoard, r, c,
-    //                                                         captureDirection[0], captureDirection[1], aligner, defender) ||
-    //                                   checkCaptureBreakFive(simulatedBoard, r, c,
-    //                                                         -captureDirection[0], -captureDirection[1], aligner, defender);
+    //             Board simulatedBoard = board;
 
-    //                 if (canCapture)
-    //                 {
-    //                     return true;
-    //                 }
-    //                 // r += rowStep;
-    //                 // c += columnStep;
+    //             if (!simulatedBoard.placeStone(candidateRow, candidateColumn, opponent))
+    //             {
+    //                 continue;
     //             }
+
+    //             int capturedPairs = applyCaptures(simulatedBoard, candidateRow, candidateColumn, opponent);
+
+    //             // This position does not perform a capture.
+    //             if (capturedPairs == 0)
+    //                 continue;
+
+    //             if (!hasAnyFive(simulatedBoard, player))
+    //                 return true;
     //         }
     //     }
+
     //     return false;
     // }
+
+    static bool canBreakFive(const Board &board, int row, int column, CellPlayer player, CellPlayer opponent)
+    {
+        if (!Rules::hasFive(board, row, column, player))
+            return false;
+
+        const int directions[][2] = {
+            {0, 1},
+            {1, 0},
+            {1, 1},
+            {1, -1}};
+
+        std::vector<std::pair<int, int>> foundFiveStones;
+        Rules::foundFiveStones(board, player, foundFiveStones);
+        for (const auto &stone : foundFiveStones)
+        {
+            int stoneRow = stone.first;
+            int stoneColumn = stone.second;
+
+            for (const auto &direction : directions)
+            {
+                if (checkCaptureBreakFive(board, stoneRow, stoneColumn,
+                                          direction[0], direction[1], player, opponent) ||
+                    checkCaptureBreakFive(board, stoneRow, stoneColumn,
+                                          -direction[0], -direction[1], player, opponent))
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     static bool hasFive(const Board &board, int row, int column, CellPlayer player)
     {
         if (!Board::isInside(row, column) || board.getCell(row, column) != player)
