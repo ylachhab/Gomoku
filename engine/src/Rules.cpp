@@ -137,11 +137,15 @@ bool Rules::checkWin(int x, int y, Cell player) const{
 			oposetDirec = collectWinningLine(x, y , -directions[i].first, -directions[i].second, player, takeBackward);
 			winningLine.insert(winningLine.end(), oposetDirec.begin(), oposetDirec.end());
 			winningLine.push_back({x, y});
+			bool breakable = false;
 			for (const auto& item : winningLine) {
-				if (isVulnerableToCapture(item.first, item.second, player))
-					return false;
+				if (isVulnerableToCapture(item.first, item.second, player)){
+					breakable = true;
+					break;
+				}
 			}
-			return true;
+			if (!breakable)
+				return true;
 		}
 	}
 	return false;
@@ -159,7 +163,7 @@ std::vector<std::pair<int, int>> Rules::collectWinningLine(int x, int y, int dx,
 		y += dy;
 	}
 	return Line;
-}	
+}
 
 bool Rules::isVulnerableToCapture(int x, int y, Cell player) const{
 	std::pair<int, int> directions[4] = {{0, 1},{1, 0}, {1, 1}, {1, -1}};
