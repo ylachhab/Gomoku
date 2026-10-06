@@ -55,6 +55,19 @@ private:
 
 public:
     //----Getters----
+    CellPlayer getCurrentPlayerCell() const
+    {
+        return player;
+    }
+    GameStatus getGameStatus() const
+    {
+        return status;
+    }
+    CellPlayer getWinnerCell() const
+    {
+        return winner;
+    }
+
     std::string getCurrentPlayer() const
     {
         if (player == CellPlayer::Black)
