@@ -1,9 +1,10 @@
 #include "../include/MoveGenerator.hpp"
-#include <vector>
 
-std::vector<Move> MoveGenerator::generateLegalMoves(const Game &game)
+std::vector<Move> MoveGenerator::generateLegalMoves(
+    const Game &game)
 {
     std::vector<Move> moves;
+
     if (game.getGameStatus() != GameStatus::Playing)
         return moves;
 
@@ -12,11 +13,18 @@ std::vector<Move> MoveGenerator::generateLegalMoves(const Game &game)
 
     for (int row = 0; row < BOARD_SIZE; row++)
     {
-        for (int column; column < BOARD_SIZE; column++)
+        for (int column = 0; column < BOARD_SIZE; column++)
         {
-            if (Game::isLegalMove(board, row, column, player))
+            if (Game::isLegalMove(
+                    board,
+                    row,
+                    column,
+                    player))
+            {
                 moves.push_back({row, column});
+            }
         }
     }
+
     return moves;
 }
