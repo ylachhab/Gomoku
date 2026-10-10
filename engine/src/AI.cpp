@@ -37,9 +37,10 @@ std::vector<Move> AI::selectCandidates(Cell player) const{
     std::vector<Move> scoredList;
 	Cell opponent = (player == BLACK) ? WHITE : BLACK;
     for (const auto& element : candidates){
-        if (rules.isDoubleThree(element.first, element.second, player)){
-            continue; // Skip illegal double-three moves!
-        }
+        rules.placeStone(element.first, element.second);
+        bool bad = rules.isDoubleThree(element.first, element.second, player);
+        rules.undoStone(element.first, element.second);
+        if (bad) continue;
         int line = rules.getMaxAlignment(element.first, element.second, player);
         int oppLine = rules.getMaxAlignment(element.first, element.second, opponent);
         int score = getLineWeight(line) + getLineWeight(oppLine);

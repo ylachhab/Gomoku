@@ -283,7 +283,7 @@ int Rules::getMaxAlignment(int x, int y, Cell player) const{
 	std::pair<int, int> directions[4] = {{0, 1}, {1, 0}, {1, 1}, {1, -1}};
 	int lenght = 0;
 	for (int i = 0; i < 4; i++){
-		int total = countDirection(x, y, directions[i].first, directions[i].second, player) + 
+		int total = 1 + countDirection(x, y, directions[i].first, directions[i].second, player) + 
 				countDirection(x, y, -directions[i].first, -directions[i].second, player);
 		if (total > lenght)
 			lenght = total;
