@@ -16,6 +16,10 @@ Rules::Rules(){
 
 Rules::~Rules(){}
 
+int Rules::getBoardSize() const{
+	return size;
+}
+
 void Rules::printBoard() const {
     printf("    +");
     for (int i = 0; i < size; i++)
@@ -245,8 +249,8 @@ std::vector<std::string> Rules::buildStrip(int x, int y, int dx, int dy, Cell pl
 bool Rules::stripHasFreeThree(std::vector<std::string> strip) const {
     std::vector<std::vector<std::string>> templates = {
         {"E", "X", "X", "X", "E"},      // contiguous
-        {"E", "X", "X", "E", "X", "E"}, // gapped-right
-        {"E", "X", "E", "X", "X", "E"}  // gapped-left
+        {"E", "X", "X", "E", "X", "E"}, // gapped
+        {"E", "X", "E", "X", "X", "E"} //gapped
     };
     for (const auto& item : templates) {
         int patternSize = item.size();
@@ -275,3 +279,14 @@ bool Rules::isDoubleThree(int x, int y, Cell player) const {
 	return false;
 }
 
+int Rules::getMaxAlignment(int x, int y, Cell player) const{
+	std::pair<int, int> directions[4] = {{0, 1}, {1, 0}, {1, 1}, {1, -1}};
+	int lenght = 0;
+	for (int i = 0; i < 4; i++){
+		int total = countDirection(x, y, directions[i].first, directions[i].second, player) + 
+				countDirection(x, y, -directions[i].first, -directions[i].second, player);
+		if (total > lenght)
+			lenght = total;
+	}
+	return lenght;
+}

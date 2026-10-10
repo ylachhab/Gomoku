@@ -18,6 +18,7 @@ class Rules {
   public:  
     Rules();
     ~Rules();
+    int getBoardSize() const;
     Cell getCell(int x, int y) const;
     int getCaptureStones(Cell player) const;
     bool isInside(int x, int y) const;
@@ -37,6 +38,7 @@ class Rules {
     std::vector<std::string> buildStrip(int x, int y, int dx, int dy, Cell player) const;
     bool stripHasFreeThree(std::vector<std::string> strip) const;
     bool isDoubleThree(int x, int y, Cell player) const;
-  };
+    int getMaxAlignment(int x, int y, Cell player) const;
+};
 
 #endif
