@@ -48,6 +48,18 @@ public:
         return isInside(row, column) && getCell(row, column) == CellPlayer::Empty;
     }
 
+    bool isBoardEmpty() const
+    {
+        for (const auto &c : cell)
+        {
+            if (c != CellPlayer::Empty)
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
     bool placeStone(int row, int column, CellPlayer player)
     {
         if (player == CellPlayer::Empty || !isEmptyCell(row, column))
