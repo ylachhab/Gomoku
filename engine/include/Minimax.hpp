@@ -3,12 +3,14 @@
 
 #include "Game.hpp"
 #include "Move.hpp"
+#include <cstddef>
 
 class Minimax
 {
 private:
 public:
-    static int minimax(const Game &game, int depth, CellPlayer aiPlayer, Move *selectedMove = nullptr);
+    static int minimaxAlphaBeta(const Game &game, int depth, int alpha, int beta, CellPlayer aiPlayer, Move *selectedMove, std::size_t &nodesVisited);
+    static int minimax(const Game &game, int depth, CellPlayer aiPlayer, Move *selectedMove, std::size_t &nodesVisited);
 };
 
 #endif
