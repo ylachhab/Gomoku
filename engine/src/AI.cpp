@@ -49,10 +49,57 @@ std::vector<Move> AI::selectCandidates(Cell player) const{
     std::sort(scoredList.begin(), scoredList.end(), [](const Move& a, const Move& b) {
         return a.score > b.score;
     });
-    const size_t TOP_N = 20;
+    const size_t TOP_N = 10;
     if (scoredList.size() > TOP_N) {
         scoredList.resize(TOP_N);
     }
     return scoredList;
 }
 
+int AI::Heuristic() const {
+    int score = 0;
+    int size = rules.getBoardSize();
+    // Cell opponent = (aiColor == BLACK) ? WHITE : BLACK;
+
+    for (int y = 0; y < size; y++) {
+        for (int x = 0; x < size; x++) {
+            Cell c = rules.getCell(x, y);
+            if (c == EMPTY) continue;
+
+            int len = rules.getMaxAlignment(x, y, c);
+            int weight = getLineWeight(len);
+
+            if (c == aiColor)
+                score += weight;
+            else
+                score -= weight;
+        }
+    }
+    return score;
+}
+
+int AI::minimax(int depth, int alpha, int beta, bool isMaximizing) const{
+    if (depth == 0)
+        return Heuristic();
+    Cell player = isMaximizing ? aiColor : (aiColor == BLACK ? WHITE : BLACK); 
+    std::vector<Move> candidates = selectCandidates(player);
+    int value = isMaximizing ? -1000000 : 1000000;
+    for (const auto& element : candidates){
+        rules.placeStone(element.x, element.y);
+        int score = minimax(depth - 1, alpha, beta, !isMaximizing);
+        rules.undoStone(element.x, element.y);
+        if (isMaximizing)
+        {
+            value = (score > value) ? score : value;
+            alpha = std::max(value, alpha);
+        }
+        else
+        {
+            value = (score < value) ? score : value;
+            beta = std::min(value, beta);
+        }
+        if(alpha >= beta)
+            break;
+    }
+    return value;
+}

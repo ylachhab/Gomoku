@@ -4,7 +4,7 @@
 
 int main() {
     Rules board;
-    AI ai(board);
+    AI ai(board, BLACK);
 
     // Place stones using the 2-argument signature
     board.placeStone(9, 9);   
