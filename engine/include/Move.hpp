@@ -1,9 +1,21 @@
 #ifndef MOVE_HPP
 #define MOVE_HPP
 
+enum class CellOrder
+{
+    Win,     //1
+    Block,   //2
+    OpenFour,//3
+    Four,    //4
+    Capture, //5
+    Three,   //6
+    Nearby   //7
+};
+
 struct Move {
     int row;
     int column;
+    CellOrder order;
 };
 
 #endif // MOVE_HPP

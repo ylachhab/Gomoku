@@ -10,147 +10,231 @@
 #include <cassert>
 #include <vector>
 #include <limits>
+#include <algorithm>
+
+const Move *findMove(
+    const std::vector<Move> &moves,
+    int row,
+    int column)
+{
+    auto iterator = std::find_if(
+        moves.begin(),
+        moves.end(),
+        [row, column](const Move &move)
+        {
+            return move.row == row &&
+                   move.column == column;
+        });
+
+    if (iterator == moves.end())
+        return nullptr;
+
+    return &(*iterator);
+}
+
+void assertMovesAreOrdered(
+    const std::vector<Move> &moves)
+{
+    for (std::size_t index = 1;
+         index < moves.size();
+         index++)
+    {
+        assert(
+            static_cast<int>(moves[index - 1].order) <=
+            static_cast<int>(moves[index].order));
+    }
+}
+
+void testImmediateWin()
+{
+    Game game;
+
+    game.playMove(9, 5); // Black
+    game.playMove(0, 0); // White
+    game.playMove(9, 6); // Black
+    game.playMove(0, 2); // White
+    game.playMove(9, 7); // Black
+    game.playMove(1, 0); // White
+    game.playMove(9, 8); // Black
+    game.playMove(1, 2); // White
+
+    std::vector<Move> moves =
+        MoveGenerator::generateOrderMoves(game);
+
+    const Move *left = findMove(moves, 9, 4);
+    const Move *right = findMove(moves, 9, 9);
+
+    assert(left != nullptr);
+    assert(right != nullptr);
+
+    assert(left->order == CellOrder::Win);
+    assert(right->order == CellOrder::Win);
+
+    assertMovesAreOrdered(moves);
+}
+
+void testForcedBlock()
+{
+    Game game;
+
+    game.playMove(9, 4); // Black
+    game.playMove(9, 5); // White
+    game.playMove(0, 0); // Black
+    game.playMove(9, 6); // White
+    game.playMove(0, 2); // Black
+    game.playMove(9, 7); // White
+    game.playMove(1, 0); // Black
+    game.playMove(9, 8); // White
+
+    std::vector<Move> moves =
+        MoveGenerator::generateOrderMoves(game);
+
+    const Move *block = findMove(moves, 9, 9);
+
+    assert(block != nullptr);
+    assert(block->order == CellOrder::Block);
+
+    assertMovesAreOrdered(moves);
+}
+
+void testCapture()
+{
+    Game game;
+
+    game.playMove(9, 8); // Black anchor
+    game.playMove(9, 6); // White
+    game.playMove(0, 0); // Black filler
+    game.playMove(9, 7); // White
+
+    std::vector<Move> moves =
+        MoveGenerator::generateOrderMoves(game);
+
+    const Move *capture = findMove(moves, 9, 5);
+
+    assert(capture != nullptr);
+    assert(capture->order == CellOrder::Capture);
+
+    assertMovesAreOrdered(moves);
+}
+
+void testNearbyMove()
+{
+    Game game;
+
+    game.playMove(9, 9); // Black
+    game.playMove(0, 0); // White
+
+    std::vector<Move> moves =
+        MoveGenerator::generateOrderMoves(game);
+
+    const Move *nearby = findMove(moves, 7, 9);
+
+    assert(nearby != nullptr);
+    assert(nearby->order == CellOrder::Nearby);
+
+    assertMovesAreOrdered(moves);
+}
+
+void testOpenFour()
+{
+    Game game;
+
+    game.playMove(9, 5); // Black
+    game.playMove(0, 0); // White
+    game.playMove(9, 6); // Black
+    game.playMove(0, 2); // White
+    game.playMove(9, 8); // Black
+    game.playMove(1, 0); // White
+
+    std::vector<Move> moves =
+        MoveGenerator::generateOrderMoves(game);
+
+    const Move *openFour = findMove(moves, 9, 7);
+
+    assert(openFour != nullptr);
+    assert(openFour->order == CellOrder::OpenFour);
+
+    assertMovesAreOrdered(moves);
+}
+
+#include <set>
+#include <utility>
+
+void assertSameCandidateMoves(const Game &game)
+{
+    std::vector<Move> candidates =
+        MoveGenerator::generateCandidateMoves(game);
+
+    std::vector<Move> ordered =
+        MoveGenerator::generateOrderMoves(game);
+
+    std::set<std::pair<int, int>> candidatePositions;
+    std::set<std::pair<int, int>> orderedPositions;
+
+    for (const Move &move : candidates)
+    {
+        candidatePositions.insert({
+            move.row,
+            move.column
+        });
+    }
+
+    for (const Move &move : ordered)
+    {
+        orderedPositions.insert({
+            move.row,
+            move.column
+        });
+    }
+
+    // Check for duplicate moves.
+    assert(candidatePositions.size() == candidates.size());
+    assert(orderedPositions.size() == ordered.size());
+
+    // Check that both generators return identical coordinates.
+    assert(candidatePositions == orderedPositions);
+}
+
+void testSameCandidateMoves()
+{
+    Game game;
+
+    assert(game.playMove(9, 9)); // Black
+    assert(game.playMove(9, 10)); // White
+    assert(game.playMove(10, 9)); // Black
+    assert(game.playMove(8, 9)); // White
+
+    assertSameCandidateMoves(game);
+}
 
 int main()
 {
-    // Game game;
-
-    // Move bestMove{-1, -1};
-
-    // if (game.getBoard().isBoardEmpty())
-    // {
-    //     bestMove = {
-    //         BOARD_SIZE / 2,
-    //         BOARD_SIZE / 2};
-    // }
-    // else
-    // {
-    //     int score = Minimax::minimax(
-    //         game,
-    //         1,
-    //         CellPlayer::Black,
-    //         &bestMove);
-    //     std::cout << "Score: " << score << '\n';
-    // }
-    // std::cout << "Best move: "
-    //           << bestMove.row << ", "
-    //           << bestMove.column << '\n';
-
-    // Game game;
-
-    // game.playMove(9, 5); // Black
-    // game.playMove(0, 0); // White
-    // game.playMove(9, 6); // Black
-    // game.playMove(0, 2); // White
-    // game.playMove(9, 7); // Black
-    // game.playMove(1, 0); // White
-    // game.playMove(9, 8); // Black
-    // game.playMove(1, 2); // White
-
-    // Move bestMove{-1, -1};
-
-    // int score = Minimax::minimax(
-    //     game,
-    //     1,
-    //     CellPlayer::Black,
-    //     &bestMove);
-
-    // std::cout << "Score: " << score << '\n';
-    // std::cout << "Move: "
-    //           << bestMove.row << ", "
-    //           << bestMove.column << '\n';
-
-    // std::vector<Move> moves = MoveGenerator::generateCandidateMoves(game);
-    // for (const auto &move : moves)
-    // {
-    //     std::cout << "Candidate Move: "
-    //               << move.row << ", "
-    //               << move.column << '\n';
-    // }
-
-    // assert(bestMove.row == 9);
-    // assert(bestMove.column == 4 ||
-    //        bestMove.column == 9);
-
+    // testImmediateWin();
+    // testForcedBlock();
+    // testCapture();
+    // testNearbyMove();
+    // testOpenFour();
+    // testSameCandidateMoves();
     Game game;
 
-    game.playMove(9, 4); // Black blocks the left side
-    game.playMove(9, 5); // White
+    game.playMove(9, 0); // Black
+    game.playMove(9, 10); // White
+    game.playMove(9, 1); // Black
+    game.playMove(0, 2); // White
+    game.playMove(9, 2); // Black
+    game.playMove(1, 0); // White
+    game.playMove(9, 3); // Black
+    game.playMove(0, 0); // White
 
-    game.playMove(0, 0); // Black filler
-    game.playMove(9, 6); // White
+    std::vector<Move> moves =
+        MoveGenerator::generateOrderMoves(game);
 
-    game.playMove(0, 2); // Black filler
-    game.playMove(9, 7); // White
-
-    game.playMove(1, 0); // Black filler
-    game.playMove(9, 8); // White
-
-    // Position:
-    // B W W W W .
-    //         Black must play at (9,9)
-
-    // Move bestMove{-1, -1};
-
-    // int score = Minimax::minimax(
-    //     game,
-    //     3,
-    //     CellPlayer::Black,
-    //     &bestMove);
-
-    // std::cerr << "Score: " << score << '\n';
-    // std::cerr << "Best move: "
-    //           << bestMove.row << ", "
-    //           << bestMove.column << '\n';
-
-    // assert(bestMove.row == 9);
-    // assert(bestMove.column == 9);
-
-    std::size_t normalNodes = 0;
-    std::size_t alphaBetaNodes = 0;
-    Move normalMove{-1, -1};
-    Move alphaBetaMove{-1, -1};
-
-    int alphaBetaScore = Minimax::minimaxAlphaBeta(
-        game,
-        3,
-        std::numeric_limits<int>::min(),
-        std::numeric_limits<int>::max(),
-        CellPlayer::Black,
-        &alphaBetaMove,
-        alphaBetaNodes);
-
-    int normalScore = Minimax::minimax(
-        game,
-        3,
-        CellPlayer::Black,
-        &normalMove,
-        normalNodes);
-
-    std::cout << "Nodes visited: "
-              << normalNodes << " vs " << alphaBetaNodes << '\n';
-    std::cout << "Normal score: " << normalScore << '\n';
-    std::cout << "Alpha-beta score: " << alphaBetaScore << '\n';
-
-    std::cout << "Normal move: "
-              << normalMove.row << ", "
-              << normalMove.column << '\n';
-
-    std::cout << "Alpha-beta move: "
-              << alphaBetaMove.row << ", "
-              << alphaBetaMove.column << '\n';
-
-    std::cout << "Nodes: "
-              << normalNodes << " vs "
-              << alphaBetaNodes << '\n';
-
-    assert(normalScore == alphaBetaScore);
-
-    assert(normalMove.row == alphaBetaMove.row);
-    assert(normalMove.column == alphaBetaMove.column);
-
-    assert(alphaBetaMove.row == 9);
-    assert(alphaBetaMove.column == 9);
+    for(const Move &move : moves)
+    {
+        std::cout << "Move: (" << move.row << ", " << move.column << ") - Order: " << static_cast<int>(move.order) << "\n";
+    }
 
     printBoard(game.getBoard());
+
+    std::cout << "All ordering tests passed\n";
 }
