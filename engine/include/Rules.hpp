@@ -15,6 +15,8 @@ class Rules {
     int capturedStonesP1;
     int capturedStonesP2;
     int lastX, lastY;
+    bool pendingWin;
+    Cell pendingWinner;
   public:  
     Rules();
     ~Rules();
@@ -28,7 +30,7 @@ class Rules {
     void undoStone(int x, int y);
     int countDirection(int x, int y, int dx, int dy, Cell player) const;
     void capture(int x, int y, int dx, int dy, Cell player);
-    bool checkWin(int x, int y, Cell player) const;
+    bool checkWin(int x, int y, Cell player) ;
     bool checkCapture(int x, int y, Cell player);
     void printBoard() const;
     Cell getplayer() const;

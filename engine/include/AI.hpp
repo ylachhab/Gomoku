@@ -20,7 +20,7 @@ class AI {
     AI(Rules& r, Cell color) : rules(r), aiColor(color){};
     std::set<std::pair<int,int>> generateCandidates() const;
     void addNeighborhoodCandidates(int x, int y, std::set<std::pair<int,int>>& condidates) const;
-    std::vector<Move> selectCandidates(Cell player) const;
+    std::vector<Move> selectCandidates(Cell player, size_t nodeTopN) const;
     int getLineWeight(int length) const;
     int minimax(int depth, int alpha, int beta, bool isMaximizing) const;
     int Heuristic() const;

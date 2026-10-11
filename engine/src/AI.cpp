@@ -32,15 +32,18 @@ int AI::getLineWeight(int length) const {
     return 1;
 }
 
-std::vector<Move> AI::selectCandidates(Cell player) const{
+std::vector<Move> AI::selectCandidates(Cell player, size_t TopN) const{
     std::set<std::pair<int, int>> candidates = generateCandidates();
     std::vector<Move> scoredList;
 	Cell opponent = (player == BLACK) ? WHITE : BLACK;
     for (const auto& element : candidates){
-        rules.placeStone(element.first, element.second);
-        bool bad = rules.isDoubleThree(element.first, element.second, player);
-        rules.undoStone(element.first, element.second);
-        if (bad) continue;
+        // rules.placeStone(element.first, element.second);
+        // bool bad = rules.isDoubleThree(element.first, element.second, player);
+        // rules.undoStone(element.first, element.second);
+        // if (bad) continue;
+        if (rules.isDoubleThree(element.first, element.second, player)) {
+            continue;
+        }
         int line = rules.getMaxAlignment(element.first, element.second, player);
         int oppLine = rules.getMaxAlignment(element.first, element.second, opponent);
         int score = getLineWeight(line) + getLineWeight(oppLine);
@@ -49,12 +52,12 @@ std::vector<Move> AI::selectCandidates(Cell player) const{
     std::sort(scoredList.begin(), scoredList.end(), [](const Move& a, const Move& b) {
         return a.score > b.score;
     });
-    const size_t TOP_N = 10;
-    if (scoredList.size() > TOP_N) {
-        scoredList.resize(TOP_N);
+    if (scoredList.size() > TopN) {
+        scoredList.resize(TopN);
     }
     return scoredList;
 }
+
 
 int AI::Heuristic() const {
     int score = 0;
@@ -82,7 +85,9 @@ int AI::minimax(int depth, int alpha, int beta, bool isMaximizing) const{
     if (depth == 0)
         return Heuristic();
     Cell player = isMaximizing ? aiColor : (aiColor == BLACK ? WHITE : BLACK); 
-    std::vector<Move> candidates = selectCandidates(player);
+    size_t nodeTopN = (depth >= 3) ? 10 : 5; 
+    std::vector<Move> candidates = selectCandidates(player, nodeTopN);
+    // std::vector<Move> candidates = selectCandidates(player);
     int value = isMaximizing ? -1000000 : 1000000;
     for (const auto& element : candidates){
         rules.placeStone(element.x, element.y);

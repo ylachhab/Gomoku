@@ -11,10 +11,7 @@ const int MARGIN = 40;
 const int WINDOW_SIZE = MARGIN * 2 + CELL_SIZE * (BOARD_SIZE - 1);
 const float STONE_RADIUS = 16.f;
 
-// How many moves ahead the AI looks. Kept small for now, since the
-// search isn't optimized yet (no incremental heuristic, no forced-win
-// shortcut). Raise this once things are confirmed working.
-const int AI_SEARCH_DEPTH = 4;
+const int AI_SEARCH_DEPTH = 10;
 
 bool pixelToBoard(int pixelX, int pixelY, int &outX, int &outY) {
     float fx = (pixelX - MARGIN) / (float)CELL_SIZE;
@@ -73,32 +70,42 @@ void drawStones(sf::RenderWindow &window, const Rules &board) {
     }
 }
 
-// Runs the AI's root-level move selection: tries every candidate for
-// aiColor, scores the resulting position with minimax, and returns the
-// coordinate with the best score.
-std::pair<int, int> findBestAIMove(AI &ai, Rules &board, Cell aiColor, int depth) {
-    auto candidates = ai.selectCandidates(aiColor);
+std::pair<int, int> findBestAIMove(AI &ai, Rules &board, Cell aiColor) {
+    auto start = std::chrono::steady_clock::now();
+    double timeLimit = 0.45; // leave a small safety margin under 0.5s
 
-    int bestScore = -1000000;
-    std::pair<int, int> bestMove = {-1, -1};
-    int alpha = -1000000, beta = 1000000;
+    std::pair<int, int> bestMoveOverall = {-1, -1};
 
-    for (const auto &m : candidates) {
-        board.placeStone(m.x, m.y);
-        int score = ai.minimax(depth - 1, alpha, beta, false); // opponent replies next
-        board.undoStone(m.x, m.y);
+    for (int depth = 1; depth <= 10; depth++) {
+        double elapsed = std::chrono::duration<double>(
+            std::chrono::steady_clock::now() - start).count();
+        if (elapsed >= timeLimit)
+            break;
 
-        if (score > bestScore) {
-            bestScore = score;
-            bestMove = {m.x, m.y};
+        auto candidates = ai.selectCandidates(aiColor, 10);
+        int bestScore = -1000000;
+        std::pair<int, int> bestMoveThisDepth = {-1, -1};
+        int alpha = -1000000, beta = 1000000;
+
+        for (const auto &m : candidates) {
+            board.placeStone(m.x, m.y);
+            int score = ai.minimax(depth - 1, alpha, beta, false);
+            board.undoStone(m.x, m.y);
+
+            if (score > bestScore) {
+                bestScore = score;
+                bestMoveThisDepth = {m.x, m.y};
+            }
+            if (score > alpha)
+                alpha = score;
         }
-        if (score > alpha)
-            alpha = score;
+
+        bestMoveOverall = bestMoveThisDepth;
     }
-    return bestMove;
+
+    return bestMoveOverall;
 }
 
-// Shared legality + outcome pipeline
 bool applyMove(Rules &board, int x, int y, Cell mover, bool &gameOver, std::string &statusMessage) {
     int capturesBefore = board.getCaptureStones(mover);
 
@@ -117,7 +124,7 @@ bool applyMove(Rules &board, int x, int y, Cell mover, bool &gameOver, std::stri
     }
 
     if (board.checkWin(x, y, mover)) {
-        statusMessage = (mover == BLACK ? "Black" : std::string("White")) + " wins!";
+        statusMessage = (mover == BLACK ? "Black" : std::string("White")) + " wins by alignment!";
         gameOver = true;
     } else if (board.checkCapture(x, y, mover)) {
         statusMessage = (mover == BLACK ? "Black" : std::string("White")) + " wins by capture!";
@@ -133,9 +140,16 @@ int main() {
     sf::RenderWindow window(sf::VideoMode(WINDOW_SIZE, WINDOW_SIZE), "Gomoku vs AI");
     Rules board;
 
-    // Human plays Black (moves first). AI plays White.
     Cell aiColor = WHITE;
     AI ai(board, aiColor);
+
+    // Load a font for the game over banner (common paths on Linux / 42 workstations)
+    sf::Font font;
+    bool fontLoaded = font.loadFromFile("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf");
+    if (!fontLoaded) {
+        // Fallback path check
+        font.loadFromFile("/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf");
+    }
 
     bool gameOver = false;
     std::string statusMessage = "Black's turn";
@@ -160,34 +174,28 @@ int main() {
             }
         }
 
-        // Draw before AI thinking block so the human's stone displays instantly
         if (!gameOver && board.getplayer() == WHITE) {
             window.setTitle("Gomoku vs AI - AI thinking...");
-        }
-        window.clear(sf::Color(220, 179, 92));
-        drawGrid(window);
-        drawStones(window, board);
-        window.display();
+            window.clear(sf::Color(220, 179, 92));
+            drawGrid(window);
+            drawStones(window, board);
+            window.display();
 
-        // If it's the AI's turn, calculate the move and track duration using chrono
-        if (!gameOver && board.getplayer() == WHITE) {
             auto start = std::chrono::steady_clock::now();
-            auto move = findBestAIMove(ai, board, aiColor, AI_SEARCH_DEPTH);
+            auto move = findBestAIMove(ai, board, aiColor);
             auto end = std::chrono::steady_clock::now();
             double seconds = std::chrono::duration<double>(end - start).count();
 
-            // Print execution duration directly to terminal to verify performance budget
-            printf("AI picked (%d, %d) in %.3f seconds\n", move.first, move.second, seconds);
+            printf("AI picked (%d, %d) in %.1f seconds\n", move.first, move.second, seconds);
 
             if (move.first != -1) {
                 applyMove(board, move.first, move.second, aiColor, gameOver, statusMessage);
-                
-                // Optional: append time to window status message
                 char timeBuffer[64];
-                std::snprintf(timeBuffer, sizeof(timeBuffer), " (%.3fs)", seconds);
+                std::snprintf(timeBuffer, sizeof(timeBuffer), " (%.1fs)", seconds);
                 statusMessage += timeBuffer;
             } else {
                 statusMessage = "AI found no candidate move!";
+                gameOver = true;
             }
         }
 
@@ -196,9 +204,35 @@ int main() {
             lastDisplayedMessage = statusMessage;
         }
 
+        // Render Frame
         window.clear(sf::Color(220, 179, 92));
         drawGrid(window);
         drawStones(window, board);
+
+        // Visual Game Over Banner Overlay & Text
+        if (gameOver) {
+            sf::RectangleShape overlay(sf::Vector2f((float)WINDOW_SIZE, 120.f));
+            overlay.setPosition(0.f, (float)(WINDOW_SIZE / 2 - 60));
+            overlay.setFillColor(sf::Color(20, 20, 20, 220));
+            overlay.setOutlineThickness(2.f);
+            overlay.setOutlineColor(sf::Color(220, 179, 92));
+            window.draw(overlay);
+
+            sf::Text winText;
+            winText.setFont(font);
+            winText.setString(statusMessage);
+            winText.setCharacterSize(26);
+            winText.setFillColor(sf::Color(255, 215, 0)); // Gold text color
+
+            // Center the text inside the overlay box
+            sf::FloatRect textRect = winText.getLocalBounds();
+            winText.setOrigin(textRect.left + textRect.width / 2.0f,
+                              textRect.top + textRect.height / 2.0f);
+            winText.setPosition(sf::Vector2f((float)WINDOW_SIZE / 2.0f, (float)WINDOW_SIZE / 2.0f));
+
+            window.draw(winText);
+        }
+
         window.display();
     }
 
