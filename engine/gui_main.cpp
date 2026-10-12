@@ -143,7 +143,6 @@ int main() {
     Cell aiColor = WHITE;
     AI ai(board, aiColor);
 
-    // Load a font for the game over banner (common paths on Linux / 42 workstations)
     sf::Font font;
     bool fontLoaded = font.loadFromFile("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf");
     if (!fontLoaded) {

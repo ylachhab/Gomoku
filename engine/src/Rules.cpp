@@ -41,11 +41,16 @@ std::pair<int, int> Rules::getLastMove() const {
     return {lastX, lastY};
 }
 
+const std::vector<std::pair<int, int>>& Rules::getPlacedStones() const {
+    return placedStones;
+}
+
 bool Rules::placeStone(int x, int y) {
     if (isInside(x, y) && isEmpty(x, y)) {
         grid[x][y] = currentPlayer;
         lastX = x;
         lastY = y;
+        placedStones.push_back({x, y});
         currentPlayer = (currentPlayer == BLACK) ? WHITE : BLACK;
         return true;
     }
@@ -55,6 +60,8 @@ bool Rules::placeStone(int x, int y) {
 void Rules::undoStone(int x, int y) {
     if (isInside(x, y)) {
         grid[x][y] = EMPTY;
+        if (!placedStones.empty() && placedStones.back() == std::make_pair(x, y))
+            placedStones.pop_back();
         currentPlayer = (currentPlayer == BLACK) ? WHITE : BLACK;
     }
 }
@@ -168,8 +175,6 @@ void Rules::capture(int x, int y, int dx, int dy, Cell player) {
                 capturedStonesP1 += 2;
             else
                 capturedStonesP2 += 2;
-
-            // If a capture was made against a pending win, break the win!
             if (pendingWin && pendingWinner == opponent) {
                 pendingWin = false;
                 pendingWinner = EMPTY;
@@ -191,7 +196,6 @@ bool Rules::checkCapture(int x, int y, Cell player) {
     return false;
 }
 
-// Virtual Strip building (No board mutation overhead)
 std::vector<std::string> Rules::buildStrip(int x, int y, int dx, int dy, Cell player) const {
     std::vector<std::string> strip(9);
     int i = 0;
@@ -251,4 +255,36 @@ int Rules::getMaxAlignment(int x, int y, Cell player) const {
             lenght = total;
     }
     return lenght;
+}
+
+int Rules::getFreedom(int x, int y, int dx, int dy, int forwardCount, int backwardCount, Cell player, int length) const {
+    if (length >= 5) {
+        return 100000;
+    }
+    int endX = x + dx * (forwardCount + 1);
+    int endY = y + dy * (forwardCount + 1);
+
+    int backX = x - dx * (backwardCount + 1);
+    int backY = y - dy * (backwardCount + 1);
+
+    bool forwardOpen = (getCell(endX, endY) == EMPTY);
+    bool backwardOpen = (getCell(backX, backY) == EMPTY);
+
+    if (forwardOpen && backwardOpen) {
+        if (length == 4)
+            return 5000;
+        else if (length == 3)
+            return 500;
+        else
+            return 50;
+    }
+    if (forwardOpen || backwardOpen) {
+        if (length == 4)
+            return 1000;
+        else if (length == 3)
+            return 100;
+        else
+            return 10;
+    }
+    return 10; 
 }
