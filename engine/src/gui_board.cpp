@@ -27,6 +27,8 @@
 #include "../include/Board.hpp"
 #include "../include/Rules.hpp"
 #include "../include/Game.hpp"
+#include "../include/Evaluator.hpp"
+#include <string>
 
 static const int CELL = 32;
 static const int MARGIN = 40;
@@ -105,6 +107,45 @@ static void drawBoard(sf::RenderWindow &window, const Board &board, const sf::Fo
     window.draw(label);
 }
 
+static void loadRawPattern(
+    Board &board,
+    const std::string &pattern,
+    CellPlayer player)
+{
+    board = Board();
+
+    int row = BOARD_SIZE / 2;
+    int startColumn =
+        (BOARD_SIZE - static_cast<int>(pattern.size())) / 2;
+
+    for (std::size_t index = 0;
+         index < pattern.size();
+         index++)
+    {
+        if (pattern[index] == 'X')
+        {
+            board.setCell(
+                row,
+                startColumn + static_cast<int>(index),
+                player);
+        }
+    }
+}
+
+static void printRawEvaluation(
+    const Board &board,
+    CellPlayer player)
+{
+    std::cout
+        << "Contiguous: "
+        << Evaluator::evaluatePatterns(board, player)
+        << " | Broken four: "
+        << Evaluator::evaluateBrokenFours(board, player)
+        << " | Broken three: "
+        << Evaluator::evaluateBrokenThrees(board, player)
+        << '\n';
+}
+
 int main()
 {
     sf::RenderWindow window(sf::VideoMode(WINDOW_SIZE, WINDOW_SIZE + INFO_HEIGHT), "Gomoku Rules Tester");
@@ -140,6 +181,42 @@ int main()
                 {
                     game = Game();
                     raw = Board();
+                }
+                else if (event.key.code == sf::Keyboard::Num1)
+                {
+                    loadRawPattern(raw, "X.XXX", debugColor);
+                    showingGame = false;
+                    printRawEvaluation(raw, debugColor);
+                }
+                else if (event.key.code == sf::Keyboard::Num2)
+                {
+                    loadRawPattern(raw, "XX.XX", debugColor);
+                    showingGame = false;
+                    printRawEvaluation(raw, debugColor);
+                }
+                else if (event.key.code == sf::Keyboard::Num3)
+                {
+                    loadRawPattern(raw, "XXX.X", debugColor);
+                    showingGame = false;
+                    printRawEvaluation(raw, debugColor);
+                }
+                else if (event.key.code == sf::Keyboard::Num4)
+                {
+                    loadRawPattern(raw, ".XX.X.", debugColor);
+                    showingGame = false;
+                    printRawEvaluation(raw, debugColor);
+                }
+                else if (event.key.code == sf::Keyboard::Num5)
+                {
+                    loadRawPattern(raw, ".X.XX.", debugColor);
+                    showingGame = false;
+                    printRawEvaluation(raw, debugColor);
+                }
+                else if (event.key.code == sf::Keyboard::Num6)
+                {
+                    loadRawPattern(raw, ".X.X.X.", debugColor);
+                    showingGame = false;
+                    printRawEvaluation(raw, debugColor);
                 }
             }
 
@@ -186,8 +263,23 @@ int main()
         }
         else
         {
-            info << "Debug color (press C to toggle): " << (debugColor == CellPlayer::Black ? "Black" : "White")
-                 << "   Right-click to force-place, left-click does nothing here";
+            int contiguous =
+                Evaluator::evaluatePatterns(raw, debugColor);
+
+            int brokenFour =
+                Evaluator::evaluateBrokenFours(raw, debugColor);
+
+            int brokenThree =
+                Evaluator::evaluateBrokenThrees(raw, debugColor);
+
+            info
+                << "Debug: "
+                << (debugColor == CellPlayer::Black
+                        ? "Black"
+                        : "White")
+                << "   Contiguous: " << contiguous
+                << "   Broken4: " << brokenFour
+                << "   Broken3: " << brokenThree;
         }
 
         if (fontOk)
@@ -197,7 +289,11 @@ int main()
             infoText.setPosition(8.f, (float)(WINDOW_SIZE + 24));
             window.draw(infoText);
 
-            sf::Text hint("Left=play move (Game)  Right=force stone (debug board)  Tab=switch view  C=debug color  R=reset  Esc=quit", font, 11);
+            sf::Text hint(
+                "1-3=broken fours  4-5=broken threes  "
+                "6=invalid spaced three  Tab=switch  C=color  R=reset",
+                font,
+                11);
             hint.setFillColor(sf::Color(80, 80, 80));
             hint.setPosition(8.f, (float)(WINDOW_SIZE + 46));
             window.draw(hint);
