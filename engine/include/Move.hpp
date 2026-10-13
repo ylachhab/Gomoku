@@ -9,7 +9,8 @@ enum class CellOrder
     Four,    //4
     Capture, //5
     Three,   //6
-    Nearby   //7
+    Nearby,  //7
+    Empty    
 };
 
 struct Move {

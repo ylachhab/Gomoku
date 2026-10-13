@@ -46,7 +46,9 @@ std::vector<Move> MoveGenerator::generateLegalMoves(const Game &game)
                     column,
                     player))
             {
-                moves.push_back({row, column});
+                moves.push_back({row,
+                                 column,
+                                 CellOrder::Empty});
             }
         }
     }
@@ -70,7 +72,7 @@ std::vector<Move> MoveGenerator::generateCandidateMoves(const Game &game)
                 center,
                 game.getCurrentPlayerCell()))
         {
-            moves.push_back({center, center});
+            moves.push_back({center, center, CellOrder::Empty});
         }
         return moves;
     }
@@ -86,7 +88,7 @@ std::vector<Move> MoveGenerator::generateCandidateMoves(const Game &game)
                 hasNearbyStone(board, row, column, 2) &&
                 Game::isLegalMove(board, row, column, player))
             {
-                moves.push_back({row, column});
+                moves.push_back({row, column, CellOrder::Empty});
             }
         }
     }
@@ -175,7 +177,7 @@ std::vector<Move> MoveGenerator::generateOrderMoves(const Game &game)
                 center,
                 game.getCurrentPlayerCell()))
         {
-            moves.push_back({center, center});
+            moves.push_back({center, center, CellOrder::Empty});
         }
         return moves;
     }
