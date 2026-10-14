@@ -1,17 +1,17 @@
 #ifndef AI_HPP
 # define AI_HPP
-
+ 
 # include <iostream>
 # include <utility>
 # include <set>
 #include "Rules.hpp"
-
+ 
 struct Move {
     int x;
     int y;
     int score;
 };
-
+ 
 class AI {
   private:
     Rules& rules;
@@ -25,5 +25,7 @@ class AI {
     int minimax(int depth, int alpha, int beta, bool isMaximizing) const;
     int Heuristic() const;
     const std::vector<std::pair<int, int>>& getPlacedStones() const;
+    std::pair<int, int> findBestAIMove();
 };
+
 #endif

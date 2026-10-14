@@ -70,78 +70,38 @@ void drawStones(sf::RenderWindow &window, const Rules &board) {
     }
 }
 
-std::pair<int, int> findBestAIMove(AI &ai, Rules &board, Cell aiColor) {
-    auto start = std::chrono::steady_clock::now();
-    double timeLimit = 0.45; // leave a small safety margin under 0.5s
-
-    std::pair<int, int> bestMoveOverall = {-1, -1};
-
-    for (int depth = 1; depth <= 10; depth++) {
-        double elapsed = std::chrono::duration<double>(
-            std::chrono::steady_clock::now() - start).count();
-        if (elapsed >= timeLimit)
-            break;
-
-        auto candidates = ai.selectCandidates(aiColor, 10);
-        int bestScore = -1000000;
-        std::pair<int, int> bestMoveThisDepth = {-1, -1};
-        int alpha = -1000000, beta = 1000000;
-
-        for (const auto &m : candidates) {
-            board.placeStone(m.x, m.y);
-            int score = ai.minimax(depth - 1, alpha, beta, false);
-            board.undoStone(m.x, m.y);
-
-            if (score > bestScore) {
-                bestScore = score;
-                bestMoveThisDepth = {m.x, m.y};
-            }
-            if (score > alpha)
-                alpha = score;
-        }
-
-        bestMoveOverall = bestMoveThisDepth;
-    }
-
-    return bestMoveOverall;
-}
 
 bool applyMove(Rules &board, int x, int y, Cell mover, bool &gameOver, std::string &statusMessage) {
-    int capturesBefore = board.getCaptureStones(mover);
+    MoveResult result = board.applyMove(x, y);
+    std::string name = (mover == BLACK) ? "Black" : "White";
 
-    if (!board.placeStone(x, y)) {
-        statusMessage = "Illegal move (occupied or out of bounds)";
-        return false;
+    switch (result) {
+        case MOVE_OCCUPIED:
+            statusMessage = "Illegal move (occupied or out of bounds)";
+            return false;
+        case MOVE_DOUBLE_THREE:
+            statusMessage = "Illegal move (double-three)";
+            return false;
+        case MOVE_WIN_ALIGNMENT:
+            statusMessage = name + " wins by alignment!";
+            gameOver = true;
+            return true;
+        case MOVE_WIN_CAPTURE:
+            statusMessage = name + " wins by capture!";
+            gameOver = true;
+            return true;
+        default:
+            statusMessage = (board.getplayer() == BLACK) ? "Black's turn" : "White's turn (AI thinking...)";
+            return true;
     }
-
-    board.checkCapture(x, y, mover);
-    bool captured = (board.getCaptureStones(mover) != capturesBefore);
-
-    if (board.isDoubleThree(x, y, mover) && !captured) {
-        board.undoStone(x, y);
-        statusMessage = "Illegal move (double-three)";
-        return false;
-    }
-
-    if (board.checkWin(x, y, mover)) {
-        statusMessage = (mover == BLACK ? "Black" : std::string("White")) + " wins by alignment!";
-        gameOver = true;
-    } else if (board.checkCapture(x, y, mover)) {
-        statusMessage = (mover == BLACK ? "Black" : std::string("White")) + " wins by capture!";
-        gameOver = true;
-    } else {
-        Cell next = board.getplayer();
-        statusMessage = (next == BLACK ? "Black's turn" : "White's turn (AI thinking...)");
-    }
-    return true;
 }
 
 int main() {
     sf::RenderWindow window(sf::VideoMode(WINDOW_SIZE, WINDOW_SIZE), "Gomoku vs AI");
     Rules board;
 
-    Cell aiColor = WHITE;
-    AI ai(board, aiColor);
+    Cell ai_color = WHITE;
+    AI ai(board, ai_color);
 
     sf::Font font;
     bool fontLoaded = font.loadFromFile("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf");
@@ -181,14 +141,14 @@ int main() {
             window.display();
 
             auto start = std::chrono::steady_clock::now();
-            auto move = findBestAIMove(ai, board, aiColor);
+            auto move = ai.findBestAIMove();
             auto end = std::chrono::steady_clock::now();
             double seconds = std::chrono::duration<double>(end - start).count();
 
             printf("AI picked (%d, %d) in %.1f seconds\n", move.first, move.second, seconds);
 
             if (move.first != -1) {
-                applyMove(board, move.first, move.second, aiColor, gameOver, statusMessage);
+                applyMove(board, move.first, move.second, ai_color, gameOver, statusMessage);
                 char timeBuffer[64];
                 std::snprintf(timeBuffer, sizeof(timeBuffer), " (%.1fs)", seconds);
                 statusMessage += timeBuffer;

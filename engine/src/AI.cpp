@@ -1,6 +1,7 @@
 #include "../include/AI.hpp"
 #include <algorithm>
-
+#include <chrono>
+ 
 std::set<std::pair<int,int>> AI::generateCandidates() const{
     std::set<std::pair<int, int>> condidates;
     int size = rules.getBoardSize();
@@ -12,7 +13,7 @@ std::set<std::pair<int,int>> AI::generateCandidates() const{
     }
     return condidates;
 }
-
+ 
 void AI::addNeighborhoodCandidates(int x, int y,std::set<std::pair<int,int>>& condidates) const{
     for (int dy = -2; dy <= 2; dy++){
         for (int dx = -2; dx <= 2; dx++){
@@ -23,7 +24,7 @@ void AI::addNeighborhoodCandidates(int x, int y,std::set<std::pair<int,int>>& co
         }   
     }
 }
-
+ 
 int AI::getLineWeight(int length) const {
     if (length >= 5) return 100000;
     if (length == 4) return 1000;
@@ -31,7 +32,7 @@ int AI::getLineWeight(int length) const {
     if (length == 2) return 10;
     return 1;
 }
-
+ 
 std::vector<Move> AI::selectCandidates(Cell player, size_t TopN) const{
     std::set<std::pair<int, int>> candidates = generateCandidates();
     std::vector<Move> scoredList;
@@ -53,35 +54,59 @@ std::vector<Move> AI::selectCandidates(Cell player, size_t TopN) const{
     }
     return scoredList;
 }
-
+ 
 int AI::Heuristic() const {
     int score = 0;
     std::pair<int, int> directions[4] = {{0, 1}, {1, 0}, {1, 1}, {1, -1}};
     std::vector<std::pair<int, int>> placedStones = rules.getPlacedStones();
-    
+    Cell opponent;
     for (const auto& element : placedStones){
         Cell c = rules.getCell(element.first, element.second);
+        if (c == EMPTY)
+            continue;
+        opponent = (aiColor == BLACK) ? WHITE : BLACK;
         int stoneScore = 0;
-        bool hasOpenFour = false;
-        bool hasOpenThree = false;
+        bool hasFive = false;
         int bestWeight = 0;
+        int bestLength = 0;
+        int count = 0;
         for (int i = 0; i < 4; i++){
             int counter1 = rules.countDirection(element.first, element.second, directions[i].first, directions[i].second, c);
             int counter2 = rules.countDirection(element.first, element.second, -directions[i].first, -directions[i].second, c);
             int length = 1 + counter1 + counter2;
             int weight = rules.getFreedom(element.first, element.second, directions[i].first, directions[i].second, counter1, counter2, c, length);
-            if (weight > bestWeight)
+            if(rules.hasSpaceForFive(element.first, element.second, directions[i].first, directions[i].second, c, length))
+                hasFive = true;
+            if (weight > bestWeight){
                 bestWeight = weight;
+                bestLength = length;
+            }
+            if(weight >= 500)
+                count++;
         }
-
+        stoneScore = bestWeight;
+        std::pair<int, int> lastCoor = rules.getLastMove(); 
+        if(element.first == lastCoor.first && element.second == lastCoor.second && c == opponent)
+            stoneScore += bestWeight / 2;
+        if(rules.isVulnerableToCapture(element.first, element.second, c))
+            stoneScore -= 100;
+        if (hasFive && bestLength > 3)
+            stoneScore += 15000;
+        if(count >= 2)
+            stoneScore +=15000;
         if (c == aiColor)
             score += stoneScore;
         else
             score -= stoneScore;
     }
+    int myCaptures = rules.getCaptureStones(aiColor);
+    int oppCaptures = rules.getCaptureStones(opponent);
+    score += myCaptures * myCaptures * 1000;
+    score -= oppCaptures * oppCaptures * 1000;
+
     return score;
 }
-
+ 
 int AI::minimax(int depth, int alpha, int beta, bool isMaximizing) const{
     if (depth == 0)
         return Heuristic();
@@ -90,9 +115,11 @@ int AI::minimax(int depth, int alpha, int beta, bool isMaximizing) const{
     std::vector<Move> candidates = selectCandidates(player, nodeTopN);
     int value = isMaximizing ? -1000000 : 1000000;
     for (const auto& element : candidates){
-        rules.placeStone(element.x, element.y);
+        // rules.placeStone(element.x, element.y);
+        MoveRecord res = rules.playMove(element.x, element.y);
         int score = minimax(depth - 1, alpha, beta, !isMaximizing);
-        rules.undoStone(element.x, element.y);
+        // rules.undoStone(element.x, element.y);
+        rules.undoMove(res);
         if (isMaximizing)
         {
             value = (score > value) ? score : value;
@@ -106,6 +133,43 @@ int AI::minimax(int depth, int alpha, int beta, bool isMaximizing) const{
         if(alpha >= beta)
             break;
     }
-
+ 
     return value;
+}
+
+std::pair<int, int> AI::findBestAIMove() {
+    auto start = std::chrono::steady_clock::now();
+    double timeLimit = 0.45;
+
+    std::pair<int, int> bestMoveOverall = {-1, -1};
+
+    for (int depth = 1; depth <= 10; depth++) {
+        double elapsed = std::chrono::duration<double>(
+            std::chrono::steady_clock::now() - start).count();
+        if (elapsed >= timeLimit)
+            break;
+
+        auto candidates = selectCandidates(aiColor, 10);
+        int bestScore = -1000000;
+        std::pair<int, int> bestMoveThisDepth = {-1, -1};
+        int alpha = -1000000, beta = 1000000;
+
+        for (const auto &m : candidates) {
+            // rules.placeStone(m.x, m.y);
+            MoveRecord res = rules.playMove(m.x, m.y);
+            int score = minimax(depth - 1, alpha, beta, false);
+            rules.undoMove(res);
+
+            if (score > bestScore) {
+                bestScore = score;
+                bestMoveThisDepth = {m.x, m.y};
+            }
+            if (score > alpha)
+                alpha = score;
+        }
+
+        bestMoveOverall = bestMoveThisDepth;
+    }
+
+    return bestMoveOverall;
 }
