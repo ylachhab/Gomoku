@@ -5,6 +5,7 @@
 # include <utility>
 # include <set>
 #include "Rules.hpp"
+#include <chrono>
  
 struct Move {
     int x;
@@ -12,10 +13,15 @@ struct Move {
     int score;
 };
  
+static const int INF = 1000000000;
+
 class AI {
   private:
     Rules& rules;
     Cell aiColor;
+    mutable std::chrono::steady_clock::time_point deadline;
+    mutable bool timeUp = false;
+    mutable unsigned int nodeCounter = 0;
   public:
     AI(Rules& r, Cell color) : rules(r), aiColor(color){};
     std::set<std::pair<int,int>> generateCandidates() const;

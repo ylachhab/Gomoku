@@ -1,6 +1,7 @@
 #include "../include/AI.hpp"
 #include <algorithm>
 #include <chrono>
+
  
 std::set<std::pair<int,int>> AI::generateCandidates() const{
     std::set<std::pair<int, int>> condidates;
@@ -107,59 +108,64 @@ int AI::Heuristic() const {
     return score;
 }
  
-int AI::minimax(int depth, int alpha, int beta, bool isMaximizing) const{
+int AI::minimax(int depth, int alpha, int beta, bool isMaximizing) const {
+    if (timeUp)
+        return 0;
+    if ((++nodeCounter & 1023) == 0 &&
+        std::chrono::steady_clock::now() >= deadline) {
+        timeUp = true;
+        return 0;
+    }
     if (depth == 0)
         return Heuristic();
-    Cell player = isMaximizing ? aiColor : (aiColor == BLACK ? WHITE : BLACK); 
-    size_t nodeTopN = 10; 
-    std::vector<Move> candidates = selectCandidates(player, nodeTopN);
-    int value = isMaximizing ? -1000000 : 1000000;
-    for (const auto& element : candidates){
-        // rules.placeStone(element.x, element.y);
+    Cell player = isMaximizing ? aiColor : (aiColor == BLACK ? WHITE : BLACK);
+    std::vector<Move> candidates = selectCandidates(player, 10);
+    int value = isMaximizing ? -INF : INF;
+    for (const auto& element : candidates) {
         MoveRecord res = rules.playMove(element.x, element.y);
         int score = minimax(depth - 1, alpha, beta, !isMaximizing);
-        // rules.undoStone(element.x, element.y);
         rules.undoMove(res);
-        if (isMaximizing)
-        {
+        if (timeUp)
+            return 0;
+        if (isMaximizing) {
             value = (score > value) ? score : value;
             alpha = std::max(value, alpha);
-        }
-        else
-        {
+        } else {
             value = (score < value) ? score : value;
             beta = std::min(value, beta);
         }
-        if(alpha >= beta)
+        if (alpha >= beta)
             break;
     }
- 
     return value;
 }
 
 std::pair<int, int> AI::findBestAIMove() {
+    const double timeLimit = 0.45;
     auto start = std::chrono::steady_clock::now();
-    double timeLimit = 0.45;
+    deadline = start + std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+                           std::chrono::duration<double>(timeLimit));
+    timeUp = false;
+    nodeCounter = 0;
 
-    std::pair<int, int> bestMoveOverall = {-1, -1};
+    auto candidates = selectCandidates(aiColor, 10);
+    if (candidates.empty())
+        return {-1, -1};
+
+    std::pair<int, int> bestMoveOverall = {candidates[0].x, candidates[0].y};
 
     for (int depth = 1; depth <= 10; depth++) {
-        double elapsed = std::chrono::duration<double>(
-            std::chrono::steady_clock::now() - start).count();
-        if (elapsed >= timeLimit)
-            break;
-
-        auto candidates = selectCandidates(aiColor, 10);
-        int bestScore = -1000000;
-        std::pair<int, int> bestMoveThisDepth = {-1, -1};
-        int alpha = -1000000, beta = 1000000;
+        int bestScore = -INF;
+        std::pair<int, int> bestMoveThisDepth = {candidates[0].x, candidates[0].y};
+        int alpha = -INF, beta = INF;
 
         for (const auto &m : candidates) {
-            // rules.placeStone(m.x, m.y);
             MoveRecord res = rules.playMove(m.x, m.y);
             int score = minimax(depth - 1, alpha, beta, false);
             rules.undoMove(res);
 
+            if (timeUp)
+                break;
             if (score > bestScore) {
                 bestScore = score;
                 bestMoveThisDepth = {m.x, m.y};
@@ -168,6 +174,8 @@ std::pair<int, int> AI::findBestAIMove() {
                 alpha = score;
         }
 
+        if (timeUp)
+            break;
         bestMoveOverall = bestMoveThisDepth;
     }
 
