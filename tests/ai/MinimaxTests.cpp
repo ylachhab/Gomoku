@@ -2,11 +2,42 @@
 #include "../../engine/include/Game.hpp"
 #include "../../engine/include/Minimax.hpp"
 #include "../../engine/include/Move.hpp"
+#include "../../engine/include/Evaluator.hpp"
 
 #include <cassert>
 #include <cstddef>
 #include <iostream>
 #include <limits>
+#include <chrono>
+
+int runOrderedSearch(
+    const Game &game,
+    int depth,
+    CellPlayer aiPlayer,
+    Move *selectedMove,
+    std::size_t &nodesVisited)
+{
+    const auto deadline =
+        std::chrono::steady_clock::now() +
+        std::chrono::seconds(30);
+
+    bool timedOut = false;
+
+    int score = Minimax::minimaxAlphaBetaOrder(
+        game,
+        depth,
+        std::numeric_limits<int>::min(),
+        std::numeric_limits<int>::max(),
+        aiPlayer,
+        selectedMove,
+        nodesVisited,
+        deadline,
+        timedOut);
+
+    assert(!timedOut);
+
+    return score;
+}
 
 namespace
 {
@@ -53,11 +84,9 @@ namespace
         Move move{-1, -1, CellOrder::Empty};
         std::size_t nodes = 0;
 
-        Minimax::minimaxAlphaBetaOrder(
+        runOrderedSearch(
             game,
             1,
-            std::numeric_limits<int>::min(),
-            std::numeric_limits<int>::max(),
             CellPlayer::Black,
             &move,
             nodes);
@@ -83,11 +112,9 @@ namespace
         Move move{-1, -1, CellOrder::Empty};
         std::size_t nodes = 0;
 
-        int score = Minimax::minimaxAlphaBetaOrder(
+        int score = runOrderedSearch(
             game,
             1,
-            std::numeric_limits<int>::min(),
-            std::numeric_limits<int>::max(),
             CellPlayer::Black,
             &move,
             nodes);
@@ -140,15 +167,12 @@ namespace
                 &alphaBetaMove,
                 alphaBetaNodes);
 
-        int orderedScore =
-            Minimax::minimaxAlphaBetaOrder(
-                game,
-                depth,
-                std::numeric_limits<int>::min(),
-                std::numeric_limits<int>::max(),
-                CellPlayer::Black,
-                &orderedMove,
-                orderedNodes);
+        int orderedScore = runOrderedSearch(
+            game,
+            depth,
+            CellPlayer::Black,
+            &orderedMove,
+            orderedNodes);
 
         assert(normalScore == alphaBetaScore);
         assert(normalScore == orderedScore);
@@ -193,11 +217,9 @@ namespace
         Move move{-1, -1, CellOrder::Empty};
         std::size_t nodes = 0;
 
-        int score = Minimax::minimaxAlphaBetaOrder(
+        int score = runOrderedSearch(
             game,
             1,
-            std::numeric_limits<int>::min(),
-            std::numeric_limits<int>::max(),
             CellPlayer::White,
             &move,
             nodes);
@@ -208,12 +230,155 @@ namespace
     }
 }
 
+void testIterativeDeepeningCompletesDepthOne()
+{
+    Game game;
+
+    SearchResult result =
+        Minimax::iterativeDeepening(
+            game,
+            CellPlayer::Black,
+            1,
+            std::chrono::milliseconds(5000));
+
+    assert(!result.timedOut);
+    assert(result.completedDepth == 1);
+    assert(result.nodesVisited > 0);
+
+    assert(result.move.row == BOARD_SIZE / 2);
+    assert(result.move.column == BOARD_SIZE / 2);
+
+    assert(Game::isLegalMove(
+        game.getBoard(),
+        result.move.row,
+        result.move.column,
+        CellPlayer::Black));
+}
+
+void testIterativeDeepeningZeroTimeFallback()
+{
+    Game game;
+
+    SearchResult result =
+        Minimax::iterativeDeepening(
+            game,
+            CellPlayer::Black,
+            10,
+            std::chrono::milliseconds(0));
+
+    assert(result.timedOut);
+    assert(result.completedDepth == 0);
+
+    // It must still return a legal fallback.
+    assert(result.move.row >= 0);
+    assert(result.move.column >= 0);
+
+    assert(Game::isLegalMove(
+        game.getBoard(),
+        result.move.row,
+        result.move.column,
+        CellPlayer::Black));
+
+    // Empty-board fallback should be the center.
+    assert(result.move.row == BOARD_SIZE / 2);
+    assert(result.move.column == BOARD_SIZE / 2);
+}
+
+void testIterativeDeepeningImmediateWin()
+{
+    Game game;
+
+    assert(game.playMove(9, 5)); // Black
+    assert(game.playMove(0, 0)); // White
+    assert(game.playMove(9, 6)); // Black
+    assert(game.playMove(0, 2)); // White
+    assert(game.playMove(9, 7)); // Black
+    assert(game.playMove(1, 0)); // White
+    assert(game.playMove(9, 8)); // Black
+    assert(game.playMove(1, 2)); // White
+
+    SearchResult result =
+        Minimax::iterativeDeepening(
+            game,
+            CellPlayer::Black,
+            10,
+            std::chrono::milliseconds(5000));
+
+    assert(!result.timedOut);
+    assert(result.completedDepth == 1);
+    assert(result.score == Evaluator::WIN_SCORE);
+
+    assert(result.move.row == 9);
+    assert(
+        result.move.column == 4 ||
+        result.move.column == 9);
+
+    Game verification = game;
+
+    assert(verification.playMove(
+        result.move.row,
+        result.move.column));
+
+    assert(
+        verification.getWinnerCell() ==
+        CellPlayer::Black);
+}
+
+void testIterativeDeepeningWrongTurn()
+{
+    Game game;
+
+    // A new game starts with Black, but we ask White to move.
+    SearchResult result =
+        Minimax::iterativeDeepening(
+            game,
+            CellPlayer::White,
+            3,
+            std::chrono::milliseconds(1000));
+
+    assert(result.move.row == -1);
+    assert(result.move.column == -1);
+    assert(result.completedDepth == 0);
+    assert(result.nodesVisited == 0);
+    assert(!result.timedOut);
+}
+
+void testIterativeDeepeningPreservesGame()
+{
+    Game game;
+
+    assert(game.playMove(9, 9));  // Black
+    assert(game.playMove(9, 10)); // White
+    assert(game.playMove(10, 9)); // Black
+    assert(game.playMove(8, 9));  // White
+
+    Game original = game;
+
+    SearchResult result =
+        Minimax::iterativeDeepening(
+            game,
+            CellPlayer::Black,
+            1,
+            std::chrono::milliseconds(5000));
+
+    assert(result.completedDepth == 1);
+    assert(result.nodesVisited > 0);
+
+    assertGamesEqual(game, original);
+}
+
 void runMinimaxTests()
 {
     testCenterOpening();
     testImmediateWin();
     testForcedBlockAndAlgorithmsAgree();
     testWhiteImmediateWin();
+
+    testIterativeDeepeningCompletesDepthOne();
+    testIterativeDeepeningZeroTimeFallback();
+    testIterativeDeepeningImmediateWin();
+    testIterativeDeepeningWrongTurn();
+    testIterativeDeepeningPreservesGame();
 
     std::cout << "Minimax tests passed\n";
 }

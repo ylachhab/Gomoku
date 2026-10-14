@@ -15,6 +15,8 @@ public:
     static int evaluateBrokenThrees(const Board &board, CellPlayer player);
     static int evaluatePatterns(const Board &board, CellPlayer player);
     static int evaluate(const Game &game, CellPlayer aiPlayer);
+
+    static constexpr int WIN_SCORE = 1000000;
 };
 
 #endif

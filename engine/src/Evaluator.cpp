@@ -6,9 +6,9 @@ int Evaluator::evaluate(const Game &game, CellPlayer aiPlayer)
 {
     CellPlayer opponent = (aiPlayer == CellPlayer::Black) ? CellPlayer::White : CellPlayer::Black;
     if (game.getWinnerCell() == aiPlayer)
-        return 1000000;
+        return Evaluator::WIN_SCORE;
     if (game.getWinnerCell() == opponent)
-        return -1000000;
+        return -Evaluator::WIN_SCORE;
     if (game.getGameStatus() == GameStatus::Draw)
         return 0;
 

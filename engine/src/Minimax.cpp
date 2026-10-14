@@ -4,9 +4,84 @@
 #include <limits>
 #include <algorithm>
 
-int Minimax::minimaxAlphaBetaOrder(const Game &game, int depth, int alpha, int beta, CellPlayer aiPlayer, Move *selectedMove, std::size_t &nodesVisited)
+
+SearchResult Minimax::findBestMove(
+    const Game &game,
+    CellPlayer aiPlayer,
+    std::chrono::milliseconds timeLimit)
 {
+    constexpr int maximumDepth = 20;
+
+    return iterativeDeepening(
+        game,
+        aiPlayer,
+        maximumDepth,
+        timeLimit);
+}
+
+SearchResult Minimax::iterativeDeepening(
+    const Game &game,
+    CellPlayer aiPlayer,
+    int maximumDepth,
+    std::chrono::milliseconds timeLimit)
+{
+    SearchResult result;
+    if (game.getGameStatus() != GameStatus::Playing ||
+        game.getCurrentPlayerCell() != aiPlayer ||
+        maximumDepth <= 0)
+    {
+        return result;
+    }
+    const auto deadline = std::chrono::steady_clock::now() + timeLimit;
+
+    // Legal fallback if depth 1 cannot finish.
+    std::vector<Move> fallbackMoves =
+        MoveGenerator::generateOrderMoves(game);
+
+    if (fallbackMoves.empty())
+        return result;
+
+    result.move = fallbackMoves.front();
+
+    for (int depth = 1; depth <= maximumDepth; depth++)
+    {
+        Move move{-1, -1, CellOrder::Empty};
+        std::size_t nodes = 0;
+        bool timeOut = false;
+
+        int score = minimaxAlphaBetaOrder(game, depth, std::numeric_limits<int>::min(),
+                                          std::numeric_limits<int>::max(), aiPlayer, &move, nodes, deadline, timeOut);
+        result.nodesVisited += nodes;
+
+        if (timeOut)
+        {
+            result.timedOut = true;
+            break;
+        }
+
+        if (move.row >= 0 && move.column >= 0)
+            result.move = move;
+
+        result.score = score;
+        result.completedDepth = depth;
+
+        if (score == Evaluator::WIN_SCORE)
+            break; // Found a winning move, no need to search deeper.
+    }
+    return result;
+}
+
+int Minimax::minimaxAlphaBetaOrder(const Game &game, int depth, int alpha, int beta,
+                                   CellPlayer aiPlayer, Move *selectedMove, std::size_t &nodesVisited,
+                                   const std::chrono::steady_clock::time_point &deadline, bool &timeOut)
+{
+    if (timeOut || std::chrono::steady_clock::now() >= deadline)
+    {
+        timeOut = true;
+        return 0;
+    }
     ++nodesVisited;
+
     if (game.getGameStatus() != GameStatus::Playing || depth <= 0)
         return Evaluator::evaluate(game, aiPlayer);
 
@@ -24,13 +99,21 @@ int Minimax::minimaxAlphaBetaOrder(const Game &game, int depth, int alpha, int b
 
     for (const auto &move : moves)
     {
+        if (std::chrono::steady_clock::now() >= deadline)
+        {
+            timeOut = true;
+            return 0;
+        }
+
         Game simulatedGame = game;
         if (!simulatedGame.playMove(move.row, move.column))
             continue;
 
         foundChild = true;
 
-        int value = minimaxAlphaBeta(simulatedGame, depth - 1, alpha, beta, aiPlayer, nullptr, nodesVisited);
+        int value = minimaxAlphaBetaOrder(simulatedGame, depth - 1, alpha, beta, aiPlayer, nullptr, nodesVisited, deadline, timeOut);
+        if (timeOut)
+            return 0;
         if (maximizing)
         {
             if (value > bestVal)
@@ -39,9 +122,7 @@ int Minimax::minimaxAlphaBetaOrder(const Game &game, int depth, int alpha, int b
                 if (selectedMove != nullptr)
                     *selectedMove = move;
             }
-            alpha = std::max(alpha, value);
-            if (beta <= alpha)
-                break;
+            alpha = std::max(alpha, bestVal);
         }
         else
         {
@@ -51,9 +132,7 @@ int Minimax::minimaxAlphaBetaOrder(const Game &game, int depth, int alpha, int b
                 if (selectedMove != nullptr)
                     *selectedMove = move;
             }
-            beta = std::min(beta, value);
-            if (beta <= alpha)
-                break;
+            beta = std::min(beta, bestVal);
         }
         if (beta <= alpha)
             break;

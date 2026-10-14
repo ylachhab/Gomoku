@@ -28,6 +28,8 @@
 #include "../include/Rules.hpp"
 #include "../include/Game.hpp"
 #include "../include/Evaluator.hpp"
+#include "../include/Minimax.hpp"
+#include <chrono>
 #include <string>
 
 static const int CELL = 32;
@@ -146,6 +148,9 @@ static void printRawEvaluation(
         << '\n';
 }
 
+const CellPlayer humanPlayer = CellPlayer::Black;
+const CellPlayer aiPlayer = CellPlayer::White;
+
 int main()
 {
     sf::RenderWindow window(sf::VideoMode(WINDOW_SIZE, WINDOW_SIZE + INFO_HEIGHT), "Gomoku Rules Tester");
@@ -227,15 +232,25 @@ int main()
                 {
                     if (event.mouseButton.button == sf::Mouse::Left)
                     {
-                        bool ok = game.playMove(rc.x, rc.y);
-                        std::cout << "move(" << rc.x << "," << rc.y << ") -> "
-                                  << (ok ? "ok" : "rejected")
-                                  << " | current=" << game.getCurrentPlayer()
-                                  << " status=" << game.getStatus()
-                                  << " winner=" << game.getWinner()
-                                  << " blackCap=" << game.getBlackCapturedStones()
-                                  << " whiteCap=" << game.getWhiteCapturedStones()
-                                  << "\n";
+                        if (game.getGameStatus() == GameStatus::Playing &&
+                            game.getCurrentPlayerCell() == humanPlayer)
+                        {
+                            bool ok = game.playMove(rc.x, rc.y);
+
+                            std::cout
+                                << "Human move: "
+                                << (ok ? "accepted" : "rejected")
+                                << '\n';
+                        }
+                        // bool ok = game.playMove(rc.x, rc.y);
+                        // std::cout << "move(" << rc.x << "," << rc.y << ") -> "
+                        //           << (ok ? "ok" : "rejected")
+                        //           << " | current=" << game.getCurrentPlayer()
+                        //           << " status=" << game.getStatus()
+                        //           << " winner=" << game.getWinner()
+                        //           << " blackCap=" << game.getBlackCapturedStones()
+                        //           << " whiteCap=" << game.getWhiteCapturedStones()
+                        //           << "\n";
                     }
                     else if (event.mouseButton.button == sf::Mouse::Right)
                     {
@@ -248,6 +263,36 @@ int main()
                 }
             }
         }
+
+        // AI turn
+        if (game.getGameStatus() == GameStatus::Playing &&
+            game.getCurrentPlayerCell() == aiPlayer)
+        {
+            SearchResult result = Minimax::findBestMove(
+                game,
+                aiPlayer,
+                std::chrono::milliseconds(500));
+
+            if (result.move.row >= 0 &&
+                result.move.column >= 0)
+            {
+                bool played = game.playMove(
+                    result.move.row,
+                    result.move.column);
+
+                std::cout
+                    << "AI move: ("
+                    << result.move.row << ", "
+                    << result.move.column << ")"
+                    << " score=" << result.score
+                    << " depth=" << result.completedDepth
+                    << " nodes=" << result.nodesVisited
+                    << " timedOut=" << result.timedOut
+                    << " played=" << played
+                    << '\n';
+            }
+        }
+
 
         window.clear(sf::Color(250, 240, 220));
         drawBoard(window, showingGame ? game.getBoard() : raw, font, showingGame);
