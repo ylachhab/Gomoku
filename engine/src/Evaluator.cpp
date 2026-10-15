@@ -1,5 +1,6 @@
 #include "../include/Evaluator.hpp"
 #include "../include/Rules.hpp"
+#include "../include/MoveGenerator.hpp"
 #include <array>
 
 int Evaluator::evaluate(const Game &game, CellPlayer aiPlayer)
@@ -56,33 +57,134 @@ int Evaluator::patternScore(int length, int openEnds)
     return 0;
 }
 
-int Evaluator::evaluateCaptureThreats(const Game &game, CellPlayer player)
+namespace
 {
-    int score = 0;
-    Board board = game.getBoard();
-
-    for (int row = 0; row < BOARD_SIZE; row++)
+    int countPotentialCapturePairs(
+        const Board &board,
+        int row,
+        int column,
+        CellPlayer player)
     {
-        for (int column = 0; column < BOARD_SIZE; column++)
+        if (!board.isEmptyCell(row, column))
+            return 0;
+
+        const CellPlayer opponent =
+            player == CellPlayer::Black
+                ? CellPlayer::White
+                : CellPlayer::Black;
+
+        const int directions[][2] = {
+            {-1, -1},
+            {-1, 0},
+            {-1, 1},
+            {0, -1},
+            {0, 1},
+            {1, -1},
+            {1, 0},
+            {1, 1}};
+
+        int capturedPairs = 0;
+
+        for (const auto &direction : directions)
+        {
+            const int rowStep = direction[0];
+            const int columnStep = direction[1];
+
+            const int firstRow = row + rowStep;
+            const int firstColumn = column + columnStep;
+
+            const int secondRow = row + rowStep * 2;
+            const int secondColumn = column + columnStep * 2;
+
+            const int anchorRow = row + rowStep * 3;
+            const int anchorColumn = column + columnStep * 3;
+
+            if (!Board::isInside(firstRow, firstColumn) ||
+                !Board::isInside(secondRow, secondColumn) ||
+                !Board::isInside(anchorRow, anchorColumn))
+            {
+                continue;
+            }
+
+            if (board.getCell(firstRow, firstColumn) == opponent &&
+                board.getCell(secondRow, secondColumn) == opponent &&
+                board.getCell(anchorRow, anchorColumn) == player)
+            {
+                ++capturedPairs;
+            }
+        }
+
+        return capturedPairs;
+    }
+}
+int Evaluator::evaluateCaptureThreats(
+    const Game &game,
+    CellPlayer player)
+{
+    const Board &board = game.getBoard();
+    int score = 0;
+
+    for (int row = 0; row < BOARD_SIZE; ++row)
+    {
+        for (int column = 0; column < BOARD_SIZE; ++column)
         {
             if (!board.isEmptyCell(row, column))
                 continue;
 
-            if (!Game::isLegalMove(board, row, column, player))
+            const int capturedPairs =
+                countPotentialCapturePairs(
+                    board,
+                    row,
+                    column,
+                    player);
+
+            if (capturedPairs == 0)
                 continue;
 
-            Board simulatedBoard = board;
-
-            if (!simulatedBoard.placeStone(row, column, player))
+            // Check legality only when the move can capture.
+            if (!Game::isLegalMove(
+                    board,
+                    row,
+                    column,
+                    player))
+            {
                 continue;
+            }
 
-            int captures = Rules::applyCaptures(simulatedBoard, row, column, player);
-
-            score += captures * 1000;
+            score += capturedPairs * 1000;
         }
     }
+
     return score;
 }
+
+// int Evaluator::evaluateCaptureThreats(const Game &game, CellPlayer player)
+// {
+//     int score = 0;
+//     Board board = game.getBoard();
+
+//     for (int row = 0; row < BOARD_SIZE; row++)
+//     {
+//         for (int column = 0; column < BOARD_SIZE; column++)
+//         {
+//             if (!board.isEmptyCell(row, column))
+//                 continue;
+
+//             if (!Game::isLegalMove(board, row, column, player))
+//                 continue;
+
+//             Board simulatedBoard = board;
+
+//             if (!simulatedBoard.placeStone(row, column, player))
+//                 continue;
+
+//             int captures = Rules::applyCaptures(simulatedBoard, row, column, player);
+
+//             score += captures * 1000;
+//         }
+//     }
+//     return score;
+// }
 
 int Evaluator::evaluatePatterns(const Board &board, CellPlayer player)
 {

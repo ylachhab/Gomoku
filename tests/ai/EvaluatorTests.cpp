@@ -84,9 +84,25 @@ void testCaptureThreatEvaluation()
                CellPlayer::Black) == 1000);
 }
 
+void testSingleCaptureThreat()
+{
+    Game game;
+    assert(game.playMove(9, 8));
+    assert(game.playMove(9, 6));
+    assert(game.playMove(9, 1));
+    assert(game.playMove(9, 8));
+
+    int score = Evaluator::evaluateCaptureThreats(
+        game,
+        CellPlayer::Black);
+
+    assert(score == 1000);
+}
+
 void runEvaluatorTests()
 {
     testBrokenFours();
     testBrokenThrees();
     testCaptureThreatEvaluation();
+    testSingleCaptureThreat();
 }

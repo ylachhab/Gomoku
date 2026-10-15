@@ -4,7 +4,6 @@
 #include <limits>
 #include <algorithm>
 
-
 SearchResult Minimax::findBestMove(
     const Game &game,
     CellPlayer aiPlayer,
@@ -49,8 +48,23 @@ SearchResult Minimax::iterativeDeepening(
         std::size_t nodes = 0;
         bool timeOut = false;
 
+        const auto iterationStart =
+            std::chrono::steady_clock::now();
+
         int score = minimaxAlphaBetaOrder(game, depth, std::numeric_limits<int>::min(),
                                           std::numeric_limits<int>::max(), aiPlayer, &move, nodes, deadline, timeOut);
+
+        const auto elapsed =
+            std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::steady_clock::now() - iterationStart);
+
+        std::cout
+            << "Search depth " << depth
+            << " | nodes " << nodes
+            << " | time " << elapsed.count() << "ms"
+            << " | timeout " << std::boolalpha << timeOut
+            << '\n';
+
         result.nodesVisited += nodes;
 
         if (timeOut)
