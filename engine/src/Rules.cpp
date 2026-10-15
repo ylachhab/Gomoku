@@ -169,6 +169,21 @@ bool Rules::checkWin(int x, int y, Cell player) {
     return false;
 }
  
+bool Rules::wouldCapture(int x, int y, Cell player) const {
+    Cell opponent = (player == BLACK) ? WHITE : BLACK;
+    for (int dy = -1; dy <= 1; dy++) {
+        for (int dx = -1; dx <= 1; dx++) {
+            if (dx == 0 && dy == 0)
+                continue;
+            if (getCell(x + dx, y + dy) == opponent &&
+                getCell(x + 2 * dx, y + 2 * dy) == opponent &&
+                getCell(x + 3 * dx, y + 3 * dy) == player)
+                return true;
+        }
+    }
+    return false;
+}
+
 void Rules::capture(int x, int y, int dx, int dy, Cell player,
                     std::vector<std::pair<int, int>>* captured) {
     Cell opponent = (player == BLACK) ? WHITE : BLACK;

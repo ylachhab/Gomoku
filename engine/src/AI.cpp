@@ -45,9 +45,17 @@ std::vector<Move> AI::selectCandidatesFast(Cell player, size_t TopN) const {
     std::sort(scoredList.begin(), scoredList.end(), [](const Move& a, const Move& b) {
         return a.score > b.score;
     });
-    if (scoredList.size() > TopN)
-        scoredList.resize(TopN);
-    return scoredList;
+
+    std::vector<Move> result;
+    for (const auto& m : scoredList) {
+        if (result.size() >= TopN)
+            break;
+        if (!rules.wouldCapture(m.x, m.y, player) &&
+            rules.isDoubleThree(m.x, m.y, player))
+            continue;
+        result.push_back(m);
+    }
+    return result;
 }
  
 int AI::Heuristic() const {

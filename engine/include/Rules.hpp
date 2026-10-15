@@ -50,6 +50,7 @@ class Rules {
     bool placeStone(int x, int y);
     void undoStone(int x, int y);
     int countDirection(int x, int y, int dx, int dy, Cell player) const;
+    bool wouldCapture(int x, int y, Cell player) const;
     void capture(int x, int y, int dx, int dy, Cell player,
             std::vector<std::pair<int, int>>* captured = nullptr);
     bool checkCapture(int x, int y, Cell player,

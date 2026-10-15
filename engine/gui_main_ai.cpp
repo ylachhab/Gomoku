@@ -2,8 +2,10 @@
 #include "include/Rules.hpp"
 #include "include/AI.hpp"
 #include <iostream>
+#include <string>
 #include <cmath>
 #include <chrono>
+#include <cstdio>
 
 const int BOARD_SIZE = 19;
 const int CELL_SIZE = 40;
@@ -11,9 +13,8 @@ const int MARGIN = 40;
 const int WINDOW_SIZE = MARGIN * 2 + CELL_SIZE * (BOARD_SIZE - 1);
 const float STONE_RADIUS = 16.f;
 
-// const int AI_SEARCH_DEPTH = 10;
-
-bool pixelToBoard(int pixelX, int pixelY, int &outX, int &outY) {
+bool pixelToBoard(int pixelX, int pixelY, int &outX, int &outY)
+{
     float fx = (pixelX - MARGIN) / (float)CELL_SIZE;
     float fy = (pixelY - MARGIN) / (float)CELL_SIZE;
     int bx = (int)std::round(fx);
@@ -32,29 +33,33 @@ bool pixelToBoard(int pixelX, int pixelY, int &outX, int &outY) {
     return true;
 }
 
-int boardToPixel(int coord) {
+int boardToPixel(int coord)
+{
     return MARGIN + coord * CELL_SIZE;
 }
 
-void drawGrid(sf::RenderWindow &window) {
-    for (int i = 0; i < BOARD_SIZE; i++) {
+void drawGrid(sf::RenderWindow &window)
+{
+    for (int i = 0; i < BOARD_SIZE; i++)
+    {
         sf::Vertex hLine[] = {
             sf::Vertex(sf::Vector2f(MARGIN, MARGIN + i * CELL_SIZE), sf::Color::Black),
-            sf::Vertex(sf::Vector2f(MARGIN + (BOARD_SIZE - 1) * CELL_SIZE, MARGIN + i * CELL_SIZE), sf::Color::Black)
-        };
+            sf::Vertex(sf::Vector2f(MARGIN + (BOARD_SIZE - 1) * CELL_SIZE, MARGIN + i * CELL_SIZE), sf::Color::Black)};
         window.draw(hLine, 2, sf::Lines);
 
         sf::Vertex vLine[] = {
             sf::Vertex(sf::Vector2f(MARGIN + i * CELL_SIZE, MARGIN), sf::Color::Black),
-            sf::Vertex(sf::Vector2f(MARGIN + i * CELL_SIZE, MARGIN + (BOARD_SIZE - 1) * CELL_SIZE), sf::Color::Black)
-        };
+            sf::Vertex(sf::Vector2f(MARGIN + i * CELL_SIZE, MARGIN + (BOARD_SIZE - 1) * CELL_SIZE), sf::Color::Black)};
         window.draw(vLine, 2, sf::Lines);
     }
 }
 
-void drawStones(sf::RenderWindow &window, const Rules &board) {
-    for (int y = 0; y < BOARD_SIZE; y++) {
-        for (int x = 0; x < BOARD_SIZE; x++) {
+void drawStones(sf::RenderWindow &window, const Rules &board)
+{
+    for (int y = 0; y < BOARD_SIZE; y++)
+    {
+        for (int x = 0; x < BOARD_SIZE; x++)
+        {
             Cell c = board.getCell(x, y);
             if (c == EMPTY)
                 continue;
@@ -70,38 +75,63 @@ void drawStones(sf::RenderWindow &window, const Rules &board) {
     }
 }
 
+void drawCoordinates(sf::RenderWindow &window, const sf::Font &font)
+{
+    for (int i = 0; i < BOARD_SIZE; i++)
+    {
+        sf::Text label;
+        label.setFont(font);
+        label.setString(std::to_string(i));
+        label.setCharacterSize(14);
+        label.setFillColor(sf::Color::Black);
 
-bool applyMove(Rules &board, int x, int y, Cell mover, bool &gameOver, std::string &statusMessage) {
-    MoveResult result = board.applyMove(x, y);
-    std::string name = (mover == BLACK) ? "Black" : "White";
+        sf::FloatRect b = label.getLocalBounds();
+        label.setOrigin(b.left + b.width / 2.0f, b.top + b.height / 2.0f);
 
-    switch (result) {
-        case MOVE_OCCUPIED:
-            statusMessage = "Illegal move (occupied or out of bounds)";
-            return false;
-        case MOVE_DOUBLE_THREE:
-            statusMessage = "Illegal move (double-three)";
-            return false;
-        case MOVE_WIN_ALIGNMENT:
-            statusMessage = name + " wins by alignment!";
-            gameOver = true;
-            return true;
-        case MOVE_WIN_CAPTURE:
-            statusMessage = name + " wins by capture!";
-            gameOver = true;
-            return true;
-        case MOVE_WIN_ALIGNMENT_CONFERM:
-            name = ( board.getPendingWinner() == BLACK) ? "Black" : "White";
-            statusMessage = name + " wins by alignment!";
-            gameOver = true;
-            return true;
-        default:
-            statusMessage = (board.getplayer() == BLACK) ? "Black's turn" : "White's turn (AI thinking...)";
-            return true;
+        // top: column number (x)
+        label.setPosition((float)boardToPixel(i), MARGIN / 2.0f);
+        window.draw(label);
+
+        // left: row number (y)
+        label.setPosition(MARGIN / 2.0f, (float)boardToPixel(i));
+        window.draw(label);
     }
 }
 
-int main() {
+bool applyMove(Rules &board, int x, int y, Cell mover, bool &gameOver, std::string &statusMessage)
+{
+    MoveResult result = board.applyMove(x, y);
+    std::string name = (mover == BLACK) ? "Black" : "White";
+
+    switch (result)
+    {
+    case MOVE_OCCUPIED:
+        statusMessage = "Illegal move (occupied or out of bounds)";
+        return false;
+    case MOVE_DOUBLE_THREE:
+        statusMessage = "Illegal move (double-three)";
+        return false;
+    case MOVE_WIN_ALIGNMENT:
+        statusMessage = name + " wins by alignment!";
+        gameOver = true;
+        return true;
+    case MOVE_WIN_CAPTURE:
+        statusMessage = name + " wins by capture!";
+        gameOver = true;
+        return true;
+    case MOVE_WIN_ALIGNMENT_CONFERM:
+        name = (board.getPendingWinner() == BLACK) ? "Black" : "White";
+        statusMessage = name + " wins by alignment!";
+        gameOver = true;
+        return true;
+    default:
+        statusMessage = (board.getplayer() == BLACK) ? "Black's turn" : "White's turn (AI thinking...)";
+        return true;
+    }
+}
+
+int main()
+{
     sf::RenderWindow window(sf::VideoMode(WINDOW_SIZE, WINDOW_SIZE), "Gomoku vs AI");
     Rules board;
 
@@ -110,7 +140,8 @@ int main() {
 
     sf::Font font;
     bool fontLoaded = font.loadFromFile("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf");
-    if (!fontLoaded) {
+    if (!fontLoaded)
+    {
         // Fallback path check
         font.loadFromFile("/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf");
     }
@@ -119,30 +150,35 @@ int main() {
     std::string statusMessage = "Black's turn";
     std::string lastDisplayedMessage = "";
 
-    while (window.isOpen()) {
+    while (window.isOpen())
+    {
         sf::Event event;
-        while (window.pollEvent(event)) {
+        while (window.pollEvent(event))
+        {
             if (event.type == sf::Event::Closed)
                 window.close();
 
             if (event.type == sf::Event::MouseButtonPressed &&
                 event.mouseButton.button == sf::Mouse::Left &&
                 !gameOver &&
-                board.getplayer() == BLACK) {
-
+                board.getplayer() == BLACK)
+            {
                 int bx, by;
-                if (pixelToBoard(event.mouseButton.x, event.mouseButton.y, bx, by)) {
+                if (pixelToBoard(event.mouseButton.x, event.mouseButton.y, bx, by))
+                {
                     Cell mover = board.getplayer();
                     applyMove(board, bx, by, mover, gameOver, statusMessage);
                 }
             }
         }
 
-        if (!gameOver && board.getplayer() == WHITE) {
+        if (!gameOver && board.getplayer() == WHITE)
+        {
             window.setTitle("Gomoku vs AI - AI thinking...");
             window.clear(sf::Color(220, 179, 92));
             drawGrid(window);
             drawStones(window, board);
+            drawCoordinates(window, font);
             window.display();
 
             auto start = std::chrono::steady_clock::now();
@@ -152,18 +188,28 @@ int main() {
 
             printf("AI picked (%d, %d) in %.1f seconds\n", move.first, move.second, seconds);
 
-            if (move.first != -1) {
-                applyMove(board, move.first, move.second, ai_color, gameOver, statusMessage);
-                char timeBuffer[64];
-                std::snprintf(timeBuffer, sizeof(timeBuffer), " (%.1fs)", seconds);
-                statusMessage += timeBuffer;
-            } else {
+            if (move.first != -1){
+                bool ok = applyMove(board, move.first, move.second, ai_color, gameOver, statusMessage);
+                if (ok){
+                    char timeBuffer[64];
+                    std::snprintf(timeBuffer, sizeof(timeBuffer), " (%.1fs)", seconds);
+                    statusMessage += timeBuffer;
+                }
+                else
+                {
+                    statusMessage = "AI played an illegal move!";
+                    gameOver = true;
+                }
+            }
+            else
+            {
                 statusMessage = "AI found no candidate move!";
                 gameOver = true;
             }
         }
 
-        if (statusMessage != lastDisplayedMessage) {
+        if (statusMessage != lastDisplayedMessage)
+        {
             window.setTitle("Gomoku vs AI - " + statusMessage);
             lastDisplayedMessage = statusMessage;
         }
@@ -172,9 +218,11 @@ int main() {
         window.clear(sf::Color(220, 179, 92));
         drawGrid(window);
         drawStones(window, board);
+        drawCoordinates(window, font);
 
         // Visual Game Over Banner Overlay & Text
-        if (gameOver) {
+        if (gameOver)
+        {
             sf::RectangleShape overlay(sf::Vector2f((float)WINDOW_SIZE, 120.f));
             overlay.setPosition(0.f, (float)(WINDOW_SIZE / 2 - 60));
             overlay.setFillColor(sf::Color(20, 20, 20, 220));
