@@ -165,7 +165,11 @@ public:
 
         if (wonByAlignment)
         {
-            bool canBreakAlignment = Rules::canBreakFive(board, row, column, player, opponent);
+            int opponentCapturedStones = opponent == CellPlayer::Black
+                                             ? blackCapturedStones
+                                             : whiteCapturedStones;
+            bool canBreakAlignment = Rules::canBreakFive(
+                board, row, column, player, opponent, opponentCapturedStones);
             if (!canBreakAlignment)
             {
                 declareWinner(player);

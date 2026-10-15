@@ -198,218 +198,53 @@ public:
         }
     }
 
-    // static bool canBreakFive(
-    //     const Board &board,
-    //     int row,
-    //     int column,
-    //     CellPlayer player,
-    //     CellPlayer opponent)
-    // {
-    //     if (!hasFive(board, row, column, player))
-    //         return false;
-
-    //     if (player == CellPlayer::Empty ||
-    //         opponent == CellPlayer::Empty ||
-    //         player == opponent)
-    //     {
-    //         return false;
-    //     }
-
-    //     for (int candidateRow = 0; candidateRow < BOARD_SIZE; candidateRow++)
-    //     {
-    //         for (int candidateColumn = 0; candidateColumn < BOARD_SIZE; candidateColumn++)
-    //         {
-    //             if (!board.isEmptyCell(candidateRow, candidateColumn))
-    //             {
-    //                 continue;
-    //             }
-
-    //             Board simulatedBoard = board;
-
-    //             if (!simulatedBoard.placeStone(candidateRow, candidateColumn, opponent))
-    //             {
-    //                 continue;
-    //             }
-
-    //             int capturedPairs = applyCaptures(simulatedBoard, candidateRow, candidateColumn, opponent);
-
-    //             // This position does not perform a capture.
-    //             if (capturedPairs == 0)
-    //                 continue;
-
-    //             if (!hasAnyFive(simulatedBoard, player))
-    //                 return true;
-    //         }
-    //     }
-
-    //     return false;
-    // }
-
-    // static bool canBreakFive(
-    //     const Board &board,
-    //     int row,
-    //     int column,
-    //     CellPlayer player,
-    //     CellPlayer opponent)
-    // {
-    //     if (!hasFive(board, row, column, player))
-    //         return false;
-
-    //     if (player == CellPlayer::Empty ||
-    //         opponent == CellPlayer::Empty ||
-    //         player == opponent)
-    //     {
-    //         return false;
-    //     }
-
-    //     /*
-    //         Marks possible capture positions.
-    //         This also automatically avoids duplicate candidates.
-    //     */
-    //     bool candidates[BOARD_SIZE][BOARD_SIZE] = {};
-
-    //     const int axes[][2] = {
-    //         {0, 1}, // Horizontal
-    //         {1, 0}, // Vertical
-    //         {1, 1}, // Main diagonal
-    //         {1, -1} // Opposite diagonal
-    //     };
-
-    //     /*
-    //         Find every stone belonging to an existing alignment
-    //         of five or more.
-    //     */
-    //     for (int stoneRow = 0;
-    //          stoneRow < BOARD_SIZE;
-    //          stoneRow++)
-    //     {
-    //         for (int stoneColumn = 0;
-    //              stoneColumn < BOARD_SIZE;
-    //              stoneColumn++)
-    //         {
-    //             if (board.getCell(stoneRow, stoneColumn) != player)
-    //                 continue;
-
-    //             if (!hasFive(
-    //                     board,
-    //                     stoneRow,
-    //                     stoneColumn,
-    //                     player))
-    //             {
-    //                 continue;
-    //             }
-
-    //             /*
-    //                 A capturing stone must be one or two positions
-    //                 away from a captured winning stone.
-    //             */
-    //             for (const auto &axis : axes)
-    //             {
-    //                 for (int distance = -2;
-    //                      distance <= 2;
-    //                      distance++)
-    //                 {
-    //                     if (distance == 0)
-    //                         continue;
-
-    //                     int candidateRow =
-    //                         stoneRow + distance * axis[0];
-
-    //                     int candidateColumn =
-    //                         stoneColumn + distance * axis[1];
-
-    //                     if (!Board::isInside(
-    //                             candidateRow,
-    //                             candidateColumn))
-    //                     {
-    //                         continue;
-    //                     }
-
-    //                     if (board.isEmptyCell(
-    //                             candidateRow,
-    //                             candidateColumn))
-    //                     {
-    //                         candidates[candidateRow]
-    //                                   [candidateColumn] = true;
-    //                     }
-    //                 }
-    //             }
-    //         }
-    //     }
-
-    //     /*
-    //         Simulate only the candidate positions instead of every
-    //         empty position on the board.
-    //     */
-    //     for (int candidateRow = 0;
-    //          candidateRow < BOARD_SIZE;
-    //          candidateRow++)
-    //     {
-    //         for (int candidateColumn = 0;
-    //              candidateColumn < BOARD_SIZE;
-    //              candidateColumn++)
-    //         {
-    //             if (!candidates[candidateRow][candidateColumn])
-    //                 continue;
-
-    //             Board simulatedBoard = board;
-
-    //             if (!simulatedBoard.placeStone(
-    //                     candidateRow,
-    //                     candidateColumn,
-    //                     opponent))
-    //             {
-    //                 continue;
-    //             }
-
-    //             int capturedPairs = applyCaptures(
-    //                 simulatedBoard,
-    //                 candidateRow,
-    //                 candidateColumn,
-    //                 opponent);
-
-    //             if (capturedPairs == 0)
-    //                 continue;
-
-    //             /*
-    //                 The capture is successful only if the original
-    //                 player has no remaining alignment of five.
-    //             */
-    //             if (!hasAnyFive(simulatedBoard, player))
-    //                 return true;
-    //         }
-    //     }
-
-    //     return false;
-    // }
-
-    static bool canBreakFive(const Board &board, int row, int column, CellPlayer player, CellPlayer opponent)
+    static bool canBreakFive(const Board &board, int row, int column,
+                             CellPlayer player, CellPlayer opponent,
+                             int opponentCapturedStones = 0)
     {
-        if (!Rules::hasFive(board, row, column, player))
+        if (player == CellPlayer::Empty || opponent == CellPlayer::Empty ||
+            player == opponent || !hasFive(board, row, column, player))
             return false;
 
         const int directions[][2] = {
             {0, 1},
+            {0, -1},
             {1, 0},
+            {-1, 0},
             {1, 1},
-            {1, -1}};
+            {-1, -1},
+            {1, -1},
+            {-1, 1}};
 
-        std::vector<std::pair<int, int>> foundFiveStones;
-        Rules::foundFiveStones(board, player, foundFiveStones);
-        for (const auto &stone : foundFiveStones)
+        for (int row = 0; row < BOARD_SIZE; ++row)
         {
-            int stoneRow = stone.first;
-            int stoneColumn = stone.second;
-
-            for (const auto &direction : directions)
+            for (int column = 0; column < BOARD_SIZE; ++column)
             {
-                if (checkCaptureBreakFive(board, stoneRow, stoneColumn,
-                                          direction[0], direction[1], player, opponent) ||
-                    checkCaptureBreakFive(board, stoneRow, stoneColumn,
-                                          -direction[0], -direction[1], player, opponent))
+                if (!board.isEmptyCell(row, column))
+                    continue;
+
+                bool canCapture = false;
+                for (const auto &direction : directions)
                 {
-                    return true;
+                    if (checkCapture(board, row + direction[0],
+                                     column + direction[1],
+                                     direction[0], direction[1], opponent, player))
+                    {
+                        canCapture = true;
+                        break;
+                    }
                 }
+                if (!canCapture)
+                    continue;
+
+                Board simulatedBoard = board;
+                simulatedBoard.placeStone(row, column, opponent);
+                int capturedPairs = applyCaptures(
+                    simulatedBoard, row, column, opponent);
+
+                if (opponentCapturedStones + capturedPairs * 2 >= 10 ||
+                    !hasAnyFive(simulatedBoard, player))
+                    return true;
             }
         }
         return false;
