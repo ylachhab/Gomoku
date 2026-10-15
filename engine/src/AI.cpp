@@ -3,16 +3,13 @@
 #include <chrono>
 
  
-std::set<std::pair<int,int>> AI::generateCandidates() const{
-    std::set<std::pair<int, int>> condidates;
-    int size = rules.getBoardSize();
-    for (int j = 0; j < size; j++){
-        for (int i = 0; i < size; i++){
-            if(!rules.isEmpty(i, j))
-                addNeighborhoodCandidates(i, j, condidates);
-        }   
+std::set<std::pair<int,int>> AI::generateCandidates() const {
+    std::set<std::pair<int, int>> candidates;
+    const auto& stones = rules.getPlacedStones();
+    for (const auto& s : stones) {
+        addNeighborhoodCandidates(s.first, s.second, candidates);
     }
-    return condidates;
+    return candidates;
 }
  
 void AI::addNeighborhoodCandidates(int x, int y,std::set<std::pair<int,int>>& condidates) const{
@@ -27,21 +24,19 @@ void AI::addNeighborhoodCandidates(int x, int y,std::set<std::pair<int,int>>& co
 }
  
 int AI::getLineWeight(int length) const {
-    if (length >= 5) return 100000;
-    if (length == 4) return 1000;
-    if (length == 3) return 100;
-    if (length == 2) return 10;
+    if (length >= 5) return 1000000;
+    if (length == 4) return 10000;
+    if (length == 3) return 500;
+    if (length == 2) return 50;
     return 1;
 }
- 
-std::vector<Move> AI::selectCandidates(Cell player, size_t TopN) const{
+
+std::vector<Move> AI::selectCandidatesFast(Cell player, size_t TopN) const {
     std::set<std::pair<int, int>> candidates = generateCandidates();
     std::vector<Move> scoredList;
-	Cell opponent = (player == BLACK) ? WHITE : BLACK;
-    for (const auto& element : candidates){
-        if (rules.isDoubleThree(element.first, element.second, player)) {
-            continue;
-        }
+    Cell opponent = (player == BLACK) ? WHITE : BLACK;
+
+    for (const auto& element : candidates) {
         int line = rules.getMaxAlignment(element.first, element.second, player);
         int oppLine = rules.getMaxAlignment(element.first, element.second, opponent);
         int score = getLineWeight(line) + getLineWeight(oppLine);
@@ -50,9 +45,8 @@ std::vector<Move> AI::selectCandidates(Cell player, size_t TopN) const{
     std::sort(scoredList.begin(), scoredList.end(), [](const Move& a, const Move& b) {
         return a.score > b.score;
     });
-    if (scoredList.size() > TopN) {
+    if (scoredList.size() > TopN)
         scoredList.resize(TopN);
-    }
     return scoredList;
 }
  
@@ -107,10 +101,12 @@ int AI::Heuristic() const {
     return score;
 }
  
+
+
 int AI::minimax(int depth, int alpha, int beta, bool isMaximizing) const {
     if (timeUp)
         return 0;
-    if ((++nodeCounter & 1023) == 0 &&
+    if ((++nodeCounter & 63) == 0 &&
         std::chrono::steady_clock::now() >= deadline) {
         timeUp = true;
         return 0;
@@ -118,7 +114,8 @@ int AI::minimax(int depth, int alpha, int beta, bool isMaximizing) const {
     if (depth == 0)
         return Heuristic();
     Cell player = isMaximizing ? aiColor : (aiColor == BLACK ? WHITE : BLACK);
-    std::vector<Move> candidates = selectCandidates(player, 10);
+    size_t nodeTopN = (depth >= 3) ? 10 : 5;
+    std::vector<Move> candidates = selectCandidatesFast(player, nodeTopN);
     int value = isMaximizing ? -INF : INF;
     for (const auto& element : candidates) {
         MoveRecord res = rules.playMove(element.x, element.y);
@@ -147,7 +144,7 @@ std::pair<int, int> AI::findBestAIMove() {
     timeUp = false;
     nodeCounter = 0;
 
-    auto candidates = selectCandidates(aiColor, 10);
+    auto candidates = selectCandidatesFast(aiColor, 10);
     if (candidates.empty())
         return {-1, -1};
 

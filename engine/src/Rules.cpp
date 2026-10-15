@@ -178,7 +178,6 @@ void Rules::capture(int x, int y, int dx, int dy, Cell player,
         x += dx;
         y += dy;
         if (getCell(x, y) == opponent && getCell(x + dx, y + dy) == player) {
-            // printf("CAPTURE TRIGGERED at (%d,%d)-(%d,%d)\n", x - dx, y - dy, x, y);
             int firstX = x - dx;
             int firstY = y - dy;
             grid[firstX][firstY] = EMPTY;

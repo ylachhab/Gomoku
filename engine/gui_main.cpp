@@ -1,17 +1,13 @@
 #include <SFML/Graphics.hpp>
 #include "include/Rules.hpp"
-#include "include/AI.hpp"
 #include <iostream>
 #include <cmath>
-#include <chrono>
 
 const int BOARD_SIZE = 19;
 const int CELL_SIZE = 40;
 const int MARGIN = 40;
 const int WINDOW_SIZE = MARGIN * 2 + CELL_SIZE * (BOARD_SIZE - 1);
 const float STONE_RADIUS = 16.f;
-
-// const int AI_SEARCH_DEPTH = 10;
 
 bool pixelToBoard(int pixelX, int pixelY, int &outX, int &outY) {
     float fx = (pixelX - MARGIN) / (float)CELL_SIZE;
@@ -70,46 +66,11 @@ void drawStones(sf::RenderWindow &window, const Rules &board) {
     }
 }
 
-
-bool applyMove(Rules &board, int x, int y, Cell mover, bool &gameOver, std::string &statusMessage) {
-    MoveResult result = board.applyMove(x, y);
-    std::string name = (mover == BLACK) ? "Black" : "White";
-
-    switch (result) {
-        case MOVE_OCCUPIED:
-            statusMessage = "Illegal move (occupied or out of bounds)";
-            return false;
-        case MOVE_DOUBLE_THREE:
-            statusMessage = "Illegal move (double-three)";
-            return false;
-        case MOVE_WIN_ALIGNMENT:
-            statusMessage = name + " wins by alignment!";
-            gameOver = true;
-            return true;
-        case MOVE_WIN_CAPTURE:
-            statusMessage = name + " wins by capture!";
-            gameOver = true;
-            return true;
-        case MOVE_WIN_ALIGNMENT_CONFERM:
-            Cell winner = board.getPendingWinner();
-            std::string name = (winner == BLACK) ? "Black" : "White";
-            statusMessage = name + " wins by alignment!";
-            gameOver = true;
-            return true;
-        default:
-            statusMessage = (board.getplayer() == BLACK) ? "Black's turn" : "White's turn (AI thinking...)";
-            return true;
-    }
-}
-
 int main() {
-    sf::RenderWindow window(sf::VideoMode(WINDOW_SIZE, WINDOW_SIZE), "Gomoku vs AI");
+    sf::RenderWindow window(sf::VideoMode(WINDOW_SIZE, WINDOW_SIZE), "Gomoku");
     Rules board;
 
-    Cell ai_color = WHITE;
-    AI ai(board, ai_color);
-
-    sf::Font font;
+     sf::Font font;
     bool fontLoaded = font.loadFromFile("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf");
     if (!fontLoaded) {
         // Fallback path check
@@ -128,53 +89,52 @@ int main() {
 
             if (event.type == sf::Event::MouseButtonPressed &&
                 event.mouseButton.button == sf::Mouse::Left &&
-                !gameOver &&
-                board.getplayer() == BLACK) {
+                !gameOver) {
 
                 int bx, by;
                 if (pixelToBoard(event.mouseButton.x, event.mouseButton.y, bx, by)) {
                     Cell mover = board.getplayer();
-                    applyMove(board, bx, by, mover, gameOver, statusMessage);
+                    MoveResult result = board.applyMove(bx, by);
+
+                    std::string playerName = (mover == BLACK) ? "Black" : "White";
+
+                    switch (result) {
+                        case MOVE_OCCUPIED:
+                            statusMessage = "Illegal move (occupied or out of bounds)";
+                            break;
+                        case MOVE_DOUBLE_THREE:
+                            statusMessage = "Illegal move (double-three)";
+                            break;
+                        case MOVE_WIN_ALIGNMENT:
+                            statusMessage = playerName + " wins by alignment!";
+                            gameOver = true;
+                            break;
+                        case MOVE_WIN_CAPTURE:
+                            statusMessage = playerName + " wins by capture!";
+                            gameOver = true;
+                            break;
+                        case MOVE_WIN_ALIGNMENT_CONFERM: {
+                            std::string winner = (board.getPendingWinner() == BLACK) ? "Black" : "White";
+                            statusMessage = winner + " wins by alignment!";
+                            gameOver = true;
+                            break;
+                        }
+                        default:
+                            statusMessage = (board.getplayer() == BLACK) ? "Black's turn" : "White's turn";
+                            break;
+                    }
                 }
             }
         }
 
-        if (!gameOver && board.getplayer() == WHITE) {
-            window.setTitle("Gomoku vs AI - AI thinking...");
-            window.clear(sf::Color(220, 179, 92));
-            drawGrid(window);
-            drawStones(window, board);
-            window.display();
-
-            auto start = std::chrono::steady_clock::now();
-            auto move = ai.findBestAIMove();
-            auto end = std::chrono::steady_clock::now();
-            double seconds = std::chrono::duration<double>(end - start).count();
-
-            printf("AI picked (%d, %d) in %.1f seconds\n", move.first, move.second, seconds);
-
-            if (move.first != -1) {
-                applyMove(board, move.first, move.second, ai_color, gameOver, statusMessage);
-                char timeBuffer[64];
-                std::snprintf(timeBuffer, sizeof(timeBuffer), " (%.1fs)", seconds);
-                statusMessage += timeBuffer;
-            } else {
-                statusMessage = "AI found no candidate move!";
-                gameOver = true;
-            }
-        }
-
         if (statusMessage != lastDisplayedMessage) {
-            window.setTitle("Gomoku vs AI - " + statusMessage);
+            window.setTitle("Gomoku - " + statusMessage);
             lastDisplayedMessage = statusMessage;
         }
 
-        // Render Frame
         window.clear(sf::Color(220, 179, 92));
         drawGrid(window);
         drawStones(window, board);
-
-        // Visual Game Over Banner Overlay & Text
         if (gameOver) {
             sf::RectangleShape overlay(sf::Vector2f((float)WINDOW_SIZE, 120.f));
             overlay.setPosition(0.f, (float)(WINDOW_SIZE / 2 - 60));
@@ -197,7 +157,6 @@ int main() {
 
             window.draw(winText);
         }
-
         window.display();
     }
 
