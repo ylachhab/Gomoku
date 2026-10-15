@@ -12,6 +12,7 @@ enum MoveResult {
     MOVE_OCCUPIED,
     MOVE_DOUBLE_THREE,
     MOVE_WIN_ALIGNMENT,
+    MOVE_WIN_ALIGNMENT_CONFERM,
     MOVE_WIN_CAPTURE
 };
 
@@ -44,6 +45,7 @@ class Rules {
     int getCaptureStones(Cell player) const;
     bool isInside(int x, int y) const;
     bool isEmpty(int x, int y) const;
+    Cell getPendingWinner() const;
     std::pair<int, int> getLastMove() const;
     bool placeStone(int x, int y);
     void undoStone(int x, int y);

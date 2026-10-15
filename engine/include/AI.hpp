@@ -30,7 +30,6 @@ class AI {
     int getLineWeight(int length) const;
     int minimax(int depth, int alpha, int beta, bool isMaximizing) const;
     int Heuristic() const;
-    const std::vector<std::pair<int, int>>& getPlacedStones() const;
     std::pair<int, int> findBestAIMove();
 };
 

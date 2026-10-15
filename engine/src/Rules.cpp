@@ -57,14 +57,7 @@ bool Rules::placeStone(int x, int y) {
     return false;
 }
  
-// void Rules::undoStone(int x, int y) {
-//     if (isInside(x, y)) {
-//         grid[x][y] = EMPTY;
-//         if (!placedStones.empty() && placedStones.back() == std::make_pair(x, y))
-//             placedStones.pop_back();
-//         currentPlayer = (currentPlayer == BLACK) ? WHITE : BLACK;
-//     }
-// }
+
  
 void Rules::undoStone(int x, int y) {
     if (isInside(x, y)) {
@@ -105,6 +98,10 @@ std::vector<std::pair<int, int>> Rules::collectWinningLine(int x, int y, int dx,
         y += dy;
     }
     return Line;
+}
+
+Cell Rules::getPendingWinner() const {
+    return pendingWinner;
 }
  
 bool Rules::checkVulnerableDirection(int x, int y, int dx, int dy, Cell player) const {
@@ -353,6 +350,12 @@ MoveResult Rules::applyMove(int x, int y) {
     if (isDoubleThree(x, y, mover) && !captured) {
         undoStone(x, y);
         return MOVE_DOUBLE_THREE;
+    }
+
+    Cell opponent = (mover == BLACK) ? WHITE : BLACK;
+    if (pendingWin && pendingWinner == opponent) {
+        pendingWin = false;
+        return MOVE_WIN_ALIGNMENT_CONFERM;
     }
 
     if (checkWin(x, y, mover))

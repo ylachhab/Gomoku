@@ -11,7 +11,7 @@ const int MARGIN = 40;
 const int WINDOW_SIZE = MARGIN * 2 + CELL_SIZE * (BOARD_SIZE - 1);
 const float STONE_RADIUS = 16.f;
 
-const int AI_SEARCH_DEPTH = 10;
+// const int AI_SEARCH_DEPTH = 10;
 
 bool pixelToBoard(int pixelX, int pixelY, int &outX, int &outY) {
     float fx = (pixelX - MARGIN) / (float)CELL_SIZE;
@@ -88,6 +88,12 @@ bool applyMove(Rules &board, int x, int y, Cell mover, bool &gameOver, std::stri
             return true;
         case MOVE_WIN_CAPTURE:
             statusMessage = name + " wins by capture!";
+            gameOver = true;
+            return true;
+        case MOVE_WIN_ALIGNMENT_CONFERM:
+            Cell winner = board.getPendingWinner();
+            std::string name = (winner == BLACK) ? "Black" : "White";
+            statusMessage = name + " wins by alignment!";
             gameOver = true;
             return true;
         default:

@@ -60,12 +60,11 @@ int AI::Heuristic() const {
     int score = 0;
     std::pair<int, int> directions[4] = {{0, 1}, {1, 0}, {1, 1}, {1, -1}};
     std::vector<std::pair<int, int>> placedStones = rules.getPlacedStones();
-    Cell opponent;
+    Cell opponent = (aiColor == BLACK) ? WHITE : BLACK;
     for (const auto& element : placedStones){
         Cell c = rules.getCell(element.first, element.second);
         if (c == EMPTY)
             continue;
-        opponent = (aiColor == BLACK) ? WHITE : BLACK;
         int stoneScore = 0;
         bool hasFive = false;
         int bestWeight = 0;
