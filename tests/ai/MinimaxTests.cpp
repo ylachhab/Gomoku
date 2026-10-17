@@ -244,6 +244,13 @@ void testIterativeDeepeningCompletesDepthOne()
     assert(!result.timedOut);
     assert(result.completedDepth == 1);
     assert(result.nodesVisited > 0);
+    // The fallback and root each generate moves; the single leaf is evaluated.
+    assert(result.profile.moveGenerationCalls == 2);
+    assert(result.profile.evaluationCalls == 1);
+    assert(result.profile.moveGenerationMs >= 0);
+    assert(result.profile.evaluationMs >= 0);
+    assert(result.profile.totalMs >=
+           result.profile.moveGenerationMs + result.profile.evaluationMs);
 
     assert(result.move.row == BOARD_SIZE / 2);
     assert(result.move.column == BOARD_SIZE / 2);

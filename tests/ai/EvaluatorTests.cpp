@@ -89,8 +89,8 @@ void testSingleCaptureThreat()
     Game game;
     assert(game.playMove(9, 8));
     assert(game.playMove(9, 6));
-    assert(game.playMove(9, 1));
-    assert(game.playMove(9, 8));
+    assert(game.playMove(0, 0));
+    assert(game.playMove(9, 7));
 
     int score = Evaluator::evaluateCaptureThreats(
         game,

@@ -1,5 +1,6 @@
 #include "../include/MoveGenerator.hpp"
 #include <algorithm>
+#include <chrono>
 #include <set>
 #include <utility>
 
@@ -40,15 +41,9 @@ std::vector<Move> MoveGenerator::generateLegalMoves(const Game &game)
     {
         for (int column = 0; column < BOARD_SIZE; column++)
         {
-            if (Game::isLegalMove(
-                    board,
-                    row,
-                    column,
-                    player))
+            if (Game::isLegalMove(board, row, column, player))
             {
-                moves.push_back({row,
-                                 column,
-                                 CellOrder::Empty});
+                moves.push_back({row, column, CellOrder::Empty});
             }
         }
     }
@@ -66,11 +61,7 @@ std::vector<Move> MoveGenerator::generateCandidateMoves(const Game &game)
     if (game.getBoard().isBoardEmpty())
     {
         int center = BOARD_SIZE / 2;
-        if (game.isLegalMove(
-                game.getBoard(),
-                center,
-                center,
-                game.getCurrentPlayerCell()))
+        if (game.isLegalMove(game.getBoard(), center, center, game.getCurrentPlayerCell()))
         {
             moves.push_back({center, center, CellOrder::Empty});
         }
@@ -84,8 +75,7 @@ std::vector<Move> MoveGenerator::generateCandidateMoves(const Game &game)
     {
         for (int column = 0; column < BOARD_SIZE; column++)
         {
-            if (board.isEmptyCell(row, column) &&
-                hasNearbyStone(board, row, column, 2) &&
+            if (board.isEmptyCell(row, column) && hasNearbyStone(board, row, column, 2) &&
                 Game::isLegalMove(board, row, column, player))
             {
                 moves.push_back({row, column, CellOrder::Empty});
@@ -98,11 +88,7 @@ std::vector<Move> MoveGenerator::generateCandidateMoves(const Game &game)
 
 int countFourWinningCells(const Board &board, int row, int column, CellPlayer player)
 {
-    const int directions[][2] = {
-        {0, 1},
-        {1, 0},
-        {1, 1},
-        {1, -1}};
+    const int directions[][2] = {{0, 1}, {1, 0}, {1, 1}, {1, -1}};
 
     std::set<std::pair<int, int>> winningCells;
 
@@ -171,11 +157,7 @@ std::vector<Move> MoveGenerator::generateOrderMoves(const Game &game)
     if (game.getBoard().isBoardEmpty())
     {
         int center = BOARD_SIZE / 2;
-        if (game.isLegalMove(
-                game.getBoard(),
-                center,
-                center,
-                game.getCurrentPlayerCell()))
+        if (game.isLegalMove(game.getBoard(), center, center, game.getCurrentPlayerCell()))
         {
             moves.push_back({center, center, CellOrder::Empty});
         }
@@ -184,7 +166,8 @@ std::vector<Move> MoveGenerator::generateOrderMoves(const Game &game)
 
     const Board &board = game.getBoard();
     CellPlayer player = game.getCurrentPlayerCell();
-    CellPlayer opponent = (game.getCurrentPlayerCell() == CellPlayer::Black) ? CellPlayer::White : CellPlayer::Black;
+    CellPlayer opponent =
+        (game.getCurrentPlayerCell() == CellPlayer::Black) ? CellPlayer::White : CellPlayer::Black;
 
     for (int row = 0; row < BOARD_SIZE; row++)
     {

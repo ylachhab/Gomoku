@@ -1,51 +1,88 @@
 #include "../include/Minimax.hpp"
 #include "../include/Evaluator.hpp"
 #include "../include/MoveGenerator.hpp"
-#include <limits>
 #include <algorithm>
+#include <limits>
 
-SearchResult Minimax::findBestMove(
-    const Game &game,
-    CellPlayer aiPlayer,
-    std::chrono::milliseconds timeLimit)
+namespace
+{
+    using Clock = std::chrono::steady_clock;
+
+    double elapsedMs(Clock::time_point start)
+    {
+        return std::chrono::duration<double, std::milli>(Clock::now() - start).count();
+    }
+
+    std::vector<Move> generateMoves(const Game &game, SearchProfile *profile)
+    {
+        if (profile == nullptr)
+            return MoveGenerator::generateOrderMoves(game);
+
+        const auto start = Clock::now();
+        auto moves = MoveGenerator::generateOrderMoves(game);
+        profile->moveGenerationMs += elapsedMs(start);
+        ++profile->moveGenerationCalls;
+        return moves;
+    }
+
+    int evaluatePosition(const Game &game, CellPlayer aiPlayer, SearchProfile *profile)
+    {
+        if (profile == nullptr)
+            return Evaluator::evaluate(game, aiPlayer);
+
+        const auto start = Clock::now();
+        const int score = Evaluator::evaluate(game, aiPlayer);
+        profile->evaluationMs += elapsedMs(start);
+        ++profile->evaluationCalls;
+        return score;
+    }
+
+    void reportProfile(SearchResult &result, Clock::time_point start)
+    {
+        result.profile.totalMs = elapsedMs(start);
+        std::cout << "AI turn: " << result.profile.totalMs
+                  << " ms | completed depth: " << result.completedDepth
+                  << " | nodes: " << result.nodesVisited
+                  << " | timeout: " << (result.timedOut ? "true" : "false") << '\n'
+                  << "Move generation: " << result.profile.moveGenerationMs
+                  << " ms | calls: " << result.profile.moveGenerationCalls << '\n'
+                  << "Evaluation: " << result.profile.evaluationMs
+                  << " ms | calls: " << result.profile.evaluationCalls << '\n';
+    }
+}
+
+SearchResult Minimax::findBestMove(const Game &game, CellPlayer aiPlayer,
+                                   std::chrono::milliseconds timeLimit)
 {
     constexpr int maximumDepth = 20;
 
-    return iterativeDeepening(
-        game,
-        aiPlayer,
-        maximumDepth,
-        timeLimit);
+    return iterativeDeepening(game, aiPlayer, maximumDepth, timeLimit);
 }
 
-SearchResult Minimax::iterativeDeepening(
-    const Game &game,
-    CellPlayer aiPlayer,
-    int maximumDepth,
-    std::chrono::milliseconds timeLimit)
+SearchResult Minimax::iterativeDeepening(const Game &game, CellPlayer aiPlayer, int maximumDepth,
+                                         std::chrono::milliseconds timeLimit)
 {
     SearchResult result;
-    if (game.getGameStatus() != GameStatus::Playing ||
-        game.getCurrentPlayerCell() != aiPlayer ||
+    if (game.getGameStatus() != GameStatus::Playing || game.getCurrentPlayerCell() != aiPlayer ||
         maximumDepth <= 0)
     {
         return result;
     }
-    const auto deadline = std::chrono::steady_clock::now() + timeLimit;
+    const auto searchStart = Clock::now();
+    const auto deadline = searchStart + timeLimit;
 
     // Legal fallback if depth 1 cannot finish.
-    std::vector<Move> fallbackMoves =
-        MoveGenerator::generateOrderMoves(game);
+    std::vector<Move> fallbackMoves = generateMoves(game, &result.profile);
 
     if (fallbackMoves.empty())
+    {
+        reportProfile(result, searchStart);
         return result;
+    }
 
     result.move = fallbackMoves.front();
 
-    Move previousBestMove{
-        -1,
-        -1,
-        CellOrder::Empty};
+    Move previousBestMove{-1, -1, CellOrder::Empty};
 
     for (int depth = 1; depth <= maximumDepth; depth++)
     {
@@ -53,30 +90,16 @@ SearchResult Minimax::iterativeDeepening(
         std::size_t nodes = 0;
         bool timeOut = false;
 
-        const auto iterationStart =
-            std::chrono::steady_clock::now();
-
         const Move *preferredMove = nullptr;
 
-        if (previousBestMove.row >= 0 &&
-            previousBestMove.column >= 0)
+        if (previousBestMove.row >= 0 && previousBestMove.column >= 0)
         {
             preferredMove = &previousBestMove;
         }
 
         int score = minimaxAlphaBetaOrder(game, depth, std::numeric_limits<int>::min(),
-                                          std::numeric_limits<int>::max(), aiPlayer, &move, nodes, deadline, timeOut, preferredMove);
-
-        const auto elapsed =
-            std::chrono::duration_cast<std::chrono::milliseconds>(
-                std::chrono::steady_clock::now() - iterationStart);
-
-        std::cout
-            << "Search depth " << depth
-            << " | nodes " << nodes
-            << " | time " << elapsed.count() << "ms"
-            << " | timeout " << std::boolalpha << timeOut
-            << '\n';
+                                          std::numeric_limits<int>::max(), aiPlayer, &move, nodes,
+                                          deadline, timeOut, preferredMove, &result.profile);
 
         result.nodesVisited += nodes;
 
@@ -98,13 +121,15 @@ SearchResult Minimax::iterativeDeepening(
         if (score == Evaluator::WIN_SCORE)
             break; // Found a winning move, no need to search deeper.
     }
+    reportProfile(result, searchStart);
     return result;
 }
 
 int Minimax::minimaxAlphaBetaOrder(const Game &game, int depth, int alpha, int beta,
-                                   CellPlayer aiPlayer, Move *selectedMove, std::size_t &nodesVisited,
-                                   const std::chrono::steady_clock::time_point &deadline, bool &timeOut,
-                                   const Move *preferredMove)
+                                   CellPlayer aiPlayer, Move *selectedMove,
+                                   std::size_t &nodesVisited,
+                                   const std::chrono::steady_clock::time_point &deadline,
+                                   bool &timeOut, const Move *preferredMove, SearchProfile *profile)
 {
     if (timeOut || std::chrono::steady_clock::now() >= deadline)
     {
@@ -114,23 +139,18 @@ int Minimax::minimaxAlphaBetaOrder(const Game &game, int depth, int alpha, int b
     ++nodesVisited;
 
     if (game.getGameStatus() != GameStatus::Playing || depth <= 0)
-        return Evaluator::evaluate(game, aiPlayer);
+        return evaluatePosition(game, aiPlayer, profile);
 
-    std::vector<Move> moves = MoveGenerator::generateOrderMoves(game);
+    std::vector<Move> moves = generateMoves(game, profile);
     if (moves.empty())
-        return Evaluator::evaluate(game, aiPlayer);
+        return evaluatePosition(game, aiPlayer, profile);
 
     // Search the previous iteration's best move first.
     if (preferredMove != nullptr)
     {
         auto iterator = std::find_if(
-            moves.begin(),
-            moves.end(),
-            [preferredMove](const Move &move)
-            {
-                return move.row == preferredMove->row &&
-                       move.column == preferredMove->column;
-            });
+            moves.begin(), moves.end(), [preferredMove](const Move &move)
+            { return move.row == preferredMove->row && move.column == preferredMove->column; });
 
         if (iterator != moves.end())
             std::iter_swap(moves.begin(), iterator);
@@ -139,8 +159,7 @@ int Minimax::minimaxAlphaBetaOrder(const Game &game, int depth, int alpha, int b
     // The root receives selectedMove; recursive calls pass nullptr.
     const bool isRoot = selectedMove != nullptr;
 
-    const std::size_t quietMoveLimit =
-        isRoot ? 40 : 20;
+    const std::size_t quietMoveLimit = isRoot ? 40 : 20;
 
     std::vector<Move> limitedMoves;
     limitedMoves.reserve(moves.size());
@@ -149,8 +168,7 @@ int Minimax::minimaxAlphaBetaOrder(const Game &game, int depth, int alpha, int b
 
     for (const Move &move : moves)
     {
-        const bool isQuietMove =
-            move.order == CellOrder::Nearby;
+        const bool isQuietMove = move.order == CellOrder::Nearby;
 
         if (isQuietMove)
         {
@@ -168,9 +186,7 @@ int Minimax::minimaxAlphaBetaOrder(const Game &game, int depth, int alpha, int b
 
     bool maximizing = game.getCurrentPlayerCell() == aiPlayer;
 
-    int bestVal = maximizing
-                      ? std::numeric_limits<int>::min()
-                      : std::numeric_limits<int>::max();
+    int bestVal = maximizing ? std::numeric_limits<int>::min() : std::numeric_limits<int>::max();
 
     bool foundChild = false;
 
@@ -188,7 +204,8 @@ int Minimax::minimaxAlphaBetaOrder(const Game &game, int depth, int alpha, int b
 
         foundChild = true;
 
-        int value = minimaxAlphaBetaOrder(simulatedGame, depth - 1, alpha, beta, aiPlayer, nullptr, nodesVisited, deadline, timeOut, nullptr);
+        int value = minimaxAlphaBetaOrder(simulatedGame, depth - 1, alpha, beta, aiPlayer, nullptr,
+                                          nodesVisited, deadline, timeOut, nullptr, profile);
         if (timeOut)
             return 0;
         if (maximizing)
@@ -215,11 +232,12 @@ int Minimax::minimaxAlphaBetaOrder(const Game &game, int depth, int alpha, int b
             break;
     }
     if (!foundChild)
-        return Evaluator::evaluate(game, aiPlayer);
+        return evaluatePosition(game, aiPlayer, profile);
     return bestVal;
 }
 
-int Minimax::minimaxAlphaBeta(const Game &game, int depth, int alpha, int beta, CellPlayer aiPlayer, Move *selectedMove, std::size_t &nodesVisited)
+int Minimax::minimaxAlphaBeta(const Game &game, int depth, int alpha, int beta, CellPlayer aiPlayer,
+                              Move *selectedMove, std::size_t &nodesVisited)
 {
     ++nodesVisited;
     if (game.getGameStatus() != GameStatus::Playing || depth <= 0)
@@ -231,9 +249,7 @@ int Minimax::minimaxAlphaBeta(const Game &game, int depth, int alpha, int beta, 
 
     bool maximizing = game.getCurrentPlayerCell() == aiPlayer;
 
-    int bestVal = maximizing
-                      ? std::numeric_limits<int>::min()
-                      : std::numeric_limits<int>::max();
+    int bestVal = maximizing ? std::numeric_limits<int>::min() : std::numeric_limits<int>::max();
 
     bool foundChild = false;
 
@@ -245,7 +261,8 @@ int Minimax::minimaxAlphaBeta(const Game &game, int depth, int alpha, int beta, 
 
         foundChild = true;
 
-        int value = minimaxAlphaBeta(simulatedGame, depth - 1, alpha, beta, aiPlayer, nullptr, nodesVisited);
+        int value = minimaxAlphaBeta(simulatedGame, depth - 1, alpha, beta, aiPlayer, nullptr,
+                                     nodesVisited);
         if (maximizing)
         {
             if (value > bestVal)
@@ -278,7 +295,8 @@ int Minimax::minimaxAlphaBeta(const Game &game, int depth, int alpha, int beta, 
     return bestVal;
 }
 
-int Minimax::minimax(const Game &game, int depth, CellPlayer aiPlayer, Move *selectedMove, std::size_t &nodesVisited)
+int Minimax::minimax(const Game &game, int depth, CellPlayer aiPlayer, Move *selectedMove,
+                     std::size_t &nodesVisited)
 {
     ++nodesVisited;
     if (game.getGameStatus() != GameStatus::Playing || depth <= 0)
@@ -290,9 +308,7 @@ int Minimax::minimax(const Game &game, int depth, CellPlayer aiPlayer, Move *sel
 
     bool maximizing = game.getCurrentPlayerCell() == aiPlayer;
 
-    int bestVal = maximizing
-                      ? std::numeric_limits<int>::min()
-                      : std::numeric_limits<int>::max();
+    int bestVal = maximizing ? std::numeric_limits<int>::min() : std::numeric_limits<int>::max();
 
     bool foundChild = false;
 
