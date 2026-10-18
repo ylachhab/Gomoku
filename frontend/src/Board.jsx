@@ -55,7 +55,7 @@ export default function Board({ board, lastMove, onCellClick }) {
       viewBox={`0 0 ${TOTAL} ${TOTAL}`}
       width={TOTAL}
       onClick={handleClick}
-      style={{ background: '#dcb35c', cursor: 'pointer', maxWidth: '100%' }}
+      style={{ background: 'var(--color-board)', cursor: 'pointer', maxWidth: '100%' }}
     >
       {lines}
       {stones}

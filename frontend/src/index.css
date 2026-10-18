@@ -1,9 +1,31 @@
+:root {
+  /* Colors (named by role) */
+  --color-primary: #232C22;        /* navbar, Play vs AI card, buttons */
+  --color-primary-hover: #3e4d3e;  /* hover state of primary */
+  --color-card: #f7e6cb;           /* setup cards, side panels */
+  --color-accent: #82463C;         /* Local PvP card, selected tab */
+  --color-board: #E0A76B;          /* board surface */
+  --color-text: #2b2b22;           /* titles and labels */
+  --color-text-light: #f7e6cb;     /* text on dark backgrounds */
+  --color-page: #F8E7CF;           /* page background */
+
+  /* Shape and shadow */
+  --radius: 12px;
+  --shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+
+  /* Fonts */
+  --font-title: Georgia, 'Times New Roman', serif;
+  --font-body: system-ui, sans-serif;
+}
+
 body {
   margin: 0;
-  background: #222;
-  color: #eee;
-  font-family: sans-serif;
+  background: var(--color-page);
+  color: var(--color-text);
+  font-family: var(--font-body);
 }
+
+
 .app {
   display: flex;
   flex-direction: column;
