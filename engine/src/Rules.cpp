@@ -20,7 +20,7 @@ Rules::Rules() {
 Rules::~Rules() {}
  
 int Rules::getBoardSize() const { return size; }
- 
+
 Cell Rules::getCell(int x, int y) const {
     if (isInside(x, y))
         return grid[x][y];
@@ -44,7 +44,12 @@ std::pair<int, int> Rules::getLastMove() const {
 const std::vector<std::pair<int, int>>& Rules::getPlacedStones() const {
     return placedStones;
 }
- 
+
+const std::vector<std::pair<int, int>>& Rules::getLastCaptured() const {
+    return lastCaptured;
+}
+
+
 bool Rules::placeStone(int x, int y) {
     if (isInside(x, y) && isEmpty(x, y)) {
         grid[x][y] = currentPlayer;
@@ -197,6 +202,8 @@ void Rules::capture(int x, int y, int dx, int dy, Cell player,
             int firstY = y - dy;
             grid[firstX][firstY] = EMPTY;
             grid[x][y] = EMPTY;
+            lastCaptured.push_back({x - dx, y - dy});
+            lastCaptured.push_back({x, y});
  
             auto it = std::find(placedStones.begin(), placedStones.end(),
                                 std::make_pair(firstX, firstY));
@@ -355,6 +362,7 @@ MoveResult Rules::applyMove(int x, int y) {
     Cell mover = currentPlayer;
     int capturesBefore = getCaptureStones(mover);
 
+    lastCaptured.clear();
     if (!placeStone(x, y))
         return MOVE_OCCUPIED;
 
@@ -413,4 +421,18 @@ void Rules::undoMove(const MoveRecord& rec) {
     pendingWinner = rec.prevPendingWinner;
     lastX = rec.prevLastX;
     lastY = rec.prevLastY;
+}
+
+void Rules::reset() {
+    currentPlayer = BLACK;
+    lastX = -1;
+    lastY = -1;
+    capturedStonesP1 = 0;
+    capturedStonesP2 = 0;
+    pendingWin = false;
+    pendingWinner = EMPTY;
+    placedStones.clear();
+    for (int i = 0; i < size; i++)
+        for (int j = 0; j < size; j++)
+            grid[i][j] = EMPTY;
 }

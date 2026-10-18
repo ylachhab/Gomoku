@@ -37,6 +37,7 @@ class Rules {
     bool pendingWin;
     Cell pendingWinner;
     std::vector<std::pair<int, int>> placedStones;
+    std::vector<std::pair<int, int>> lastCaptured;
   public:  
     Rules();
     ~Rules();
@@ -67,10 +68,12 @@ class Rules {
     int getMaxAlignment(int x, int y, Cell player) const;
     int getFreedom(int x, int y, int dx, int dy, int forwardCount, int backwardCount, Cell player, int length) const;
     const std::vector<std::pair<int, int>>& getPlacedStones() const;
+    const std::vector<std::pair<int, int>>& getLastCaptured() const;
     bool hasSpaceForFive(int x, int y, int dx, int dy, Cell player, int length) const;
     MoveResult applyMove(int x, int y);
     MoveRecord playMove(int x, int y);
     void undoMove(const MoveRecord& rec);
+    void reset();
 };
  
 #endif
