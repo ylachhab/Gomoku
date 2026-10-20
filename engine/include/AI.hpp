@@ -24,8 +24,7 @@ class AI {
     mutable unsigned int nodeCounter = 0;
   public:
     AI(Rules& r, Cell color) : rules(r), aiColor(color){};
-    std::set<std::pair<int,int>> generateCandidates() const;
-    void addNeighborhoodCandidates(int x, int y, std::set<std::pair<int,int>>& condidates) const;
+    std::vector<std::pair<int,int>> generateCandidates() const;
     std::vector<Move> selectCandidates(Cell player, size_t nodeTopN) const;
     std::vector<Move> selectCandidatesFast(Cell player, size_t TopN) const;
     int getLineWeight(int length) const;

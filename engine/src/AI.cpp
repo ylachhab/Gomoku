@@ -3,26 +3,27 @@
 #include <chrono>
 
  
-std::set<std::pair<int,int>> AI::generateCandidates() const {
-    std::set<std::pair<int, int>> candidates;
-    const auto& stones = rules.getPlacedStones();
-    for (const auto& s : stones) {
-        addNeighborhoodCandidates(s.first, s.second, candidates);
+std::vector<std::pair<int,int>> AI::generateCandidates() const {
+    std::vector<std::pair<int,int>> candidates;
+    candidates.reserve(128);
+    bool seen[19][19] = {};
+
+    for (const auto& s : rules.getPlacedStones()) {
+        for (int dy = -2; dy <= 2; dy++) {
+            for (int dx = -2; dx <= 2; dx++) {
+                int nx = s.first + dx;
+                int ny = s.second + dy;
+                if (rules.isInside(nx, ny) && rules.isEmpty(nx, ny) && !seen[nx][ny]) {
+                    seen[nx][ny] = true;
+                    candidates.push_back({nx, ny});
+                }
+            }
+        }
     }
     return candidates;
 }
- 
-void AI::addNeighborhoodCandidates(int x, int y,std::set<std::pair<int,int>>& condidates) const{
-    for (int dy = -2; dy <= 2; dy++){
-        for (int dx = -2; dx <= 2; dx++){
-            int newX = x + dx;
-            int newY = y + dy;
-            if (rules.isInside(newX, newY) && rules.isEmpty(newX, newY))
-                condidates.insert({newX, newY});
-        }   
-    }
-}
- 
+
+
 int AI::getLineWeight(int length) const {
     if (length >= 5) return 1000000;
     if (length == 4) return 10000;
@@ -32,7 +33,7 @@ int AI::getLineWeight(int length) const {
 }
 
 std::vector<Move> AI::selectCandidatesFast(Cell player, size_t TopN) const {
-    std::set<std::pair<int, int>> candidates = generateCandidates();
+    std::vector<std::pair<int,int>> candidates = generateCandidates();
     std::vector<Move> scoredList;
     Cell opponent = (player == BLACK) ? WHITE : BLACK;
 
@@ -42,7 +43,7 @@ std::vector<Move> AI::selectCandidatesFast(Cell player, size_t TopN) const {
         int score = getLineWeight(line) + getLineWeight(oppLine);
         scoredList.push_back({element.first, element.second, score});
     }
-    std::sort(scoredList.begin(), scoredList.end(), [](const Move& a, const Move& b) {
+    std::stable_sort(scoredList.begin(), scoredList.end(), [](const Move& a, const Move& b) {
         return a.score > b.score;
     });
 
@@ -61,7 +62,7 @@ std::vector<Move> AI::selectCandidatesFast(Cell player, size_t TopN) const {
 int AI::Heuristic() const {
     int score = 0;
     std::pair<int, int> directions[4] = {{0, 1}, {1, 0}, {1, 1}, {1, -1}};
-    std::vector<std::pair<int, int>> placedStones = rules.getPlacedStones();
+    const std::vector<std::pair<int, int>>& placedStones = rules.getPlacedStones();
     Cell opponent = (aiColor == BLACK) ? WHITE : BLACK;
     for (const auto& element : placedStones){
         Cell c = rules.getCell(element.first, element.second);
@@ -122,7 +123,10 @@ int AI::minimax(int depth, int alpha, int beta, bool isMaximizing) const {
     if (depth == 0)
         return Heuristic();
     Cell player = isMaximizing ? aiColor : (aiColor == BLACK ? WHITE : BLACK);
-    size_t nodeTopN = (depth >= 3) ? 10 : 5;
+    size_t nodeTopN;
+    if (depth <= 2)      nodeTopN = 4;
+    else if (depth <= 5) nodeTopN = 6;
+    else                 nodeTopN = 10;
     std::vector<Move> candidates = selectCandidatesFast(player, nodeTopN);
     int value = isMaximizing ? -INF : INF;
     for (const auto& element : candidates) {
@@ -156,6 +160,7 @@ std::pair<int, int> AI::findBestAIMove() {
     if (candidates.empty())
         return {-1, -1};
 
+    int reachedDepth = 0;
     std::pair<int, int> bestMoveOverall = {candidates[0].x, candidates[0].y};
 
     for (int depth = 1; depth <= 10; depth++) {
@@ -181,6 +186,9 @@ std::pair<int, int> AI::findBestAIMove() {
         if (timeUp)
             break;
         bestMoveOverall = bestMoveThisDepth;
+        reachedDepth = depth;
+        std::cout << "depth " << reachedDepth << ", nodes " << nodeCounter << std::endl;
+
     }
 
     return bestMoveOverall;
