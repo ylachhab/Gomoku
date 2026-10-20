@@ -6,6 +6,15 @@
 #include <chrono>
 #include <cstddef>
 
+struct SearchProfile
+{
+    double totalMs = 0;
+    double moveGenerationMs = 0;
+    double evaluationMs = 0;
+    std::size_t moveGenerationCalls = 0;
+    std::size_t evaluationCalls = 0;
+};
+
 struct SearchResult
 {
     Move move{-1, -1, CellOrder::Empty};
@@ -13,6 +22,7 @@ struct SearchResult
     int completedDepth = 0;
     std::size_t nodesVisited = 0;
     bool timedOut = false;
+    SearchProfile profile;
 };
 
 class Minimax
@@ -35,18 +45,8 @@ public:
                                      std::size_t &nodesVisited,
                                      const std::chrono::steady_clock::time_point &deadline,
                                      bool &timeOut,
-                                     const Move *preferredMove = nullptr);
-    // static int minimaxAlphaBetaOrder(const Game &game,
-    //                                  int depth,
-    //                                  int alpha,
-    //                                  int beta,
-    //                                  CellPlayer aiPlayer,
-    //                                  Move *selectedMove,
-    //                                  std::size_t &nodesVisited,
-    //                                  const std::chrono::steady_clock::time_point &deadline,
-    //                                  bool &timeOut);
-    static int minimaxAlphaBeta(const Game &game, int depth, int alpha, int beta, CellPlayer aiPlayer, Move *selectedMove, std::size_t &nodesVisited);
-    static int minimax(const Game &game, int depth, CellPlayer aiPlayer, Move *selectedMove, std::size_t &nodesVisited);
+                                     const Move *preferredMove = nullptr,
+                                        SearchProfile *profile = nullptr);
 };
 
 #endif

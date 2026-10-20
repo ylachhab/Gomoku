@@ -225,7 +225,7 @@ std::vector<Move> MoveGenerator::generateOrderMoves(const Game &game)
                 continue;
             }
 
-            if (Rules::countFreeThrees(playerBoard, row, column, player) >= 1)
+            if (Rules::countFreeThrees(board, row, column, player) >= 1)
             {
                 moves.push_back({row, column, CellOrder::Three});
                 continue;

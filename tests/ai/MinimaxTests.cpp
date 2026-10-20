@@ -125,7 +125,7 @@ namespace
                move.column == 9);
     }
 
-    void testForcedBlockAndAlgorithmsAgree()
+    void testForcedBlockPreservesGame()
     {
         Game game;
 
@@ -140,32 +140,9 @@ namespace
 
         Game original = game;
 
-        std::size_t normalNodes = 0;
-        std::size_t alphaBetaNodes = 0;
         std::size_t orderedNodes = 0;
-
-        Move normalMove{-1, -1, CellOrder::Empty};
-        Move alphaBetaMove{-1, -1, CellOrder::Empty};
         Move orderedMove{-1, -1, CellOrder::Empty};
-
         constexpr int depth = 2;
-
-        int normalScore = Minimax::minimax(
-            game,
-            depth,
-            CellPlayer::Black,
-            &normalMove,
-            normalNodes);
-
-        int alphaBetaScore =
-            Minimax::minimaxAlphaBeta(
-                game,
-                depth,
-                std::numeric_limits<int>::min(),
-                std::numeric_limits<int>::max(),
-                CellPlayer::Black,
-                &alphaBetaMove,
-                alphaBetaNodes);
 
         int orderedScore = runOrderedSearch(
             game,
@@ -174,14 +151,8 @@ namespace
             &orderedMove,
             orderedNodes);
 
-        assert(normalScore == alphaBetaScore);
-        assert(normalScore == orderedScore);
-
-        assert(normalMove.row == 9);
-        assert(normalMove.column == 9);
-
-        assert(alphaBetaMove.row == 9);
-        assert(alphaBetaMove.column == 9);
+        assert(orderedNodes > 0);
+        assert(orderedScore > -Evaluator::WIN_SCORE);
 
         assert(orderedMove.row == 9);
         assert(orderedMove.column == 9);
@@ -189,11 +160,6 @@ namespace
         // Searching must not modify the real game.
         assertGamesEqual(game, original);
 
-        std::cout
-            << "Minimax nodes: " << normalNodes
-            << ", alpha-beta: " << alphaBetaNodes
-            << ", ordered: " << orderedNodes
-            << '\n';
     }
 
     void testWhiteImmediateWin()
@@ -378,7 +344,7 @@ void runMinimaxTests()
 {
     testCenterOpening();
     testImmediateWin();
-    testForcedBlockAndAlgorithmsAgree();
+    testForcedBlockPreservesGame();
     testWhiteImmediateWin();
 
     testIterativeDeepeningCompletesDepthOne();

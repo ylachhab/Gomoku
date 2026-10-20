@@ -128,6 +128,42 @@ void testOpenFour()
     assertMovesAreOrdered(moves);
 }
 
+void testStraightThree()
+{
+    Game game;
+
+    assert(game.playMove(9, 5)); // Black
+    assert(game.playMove(0, 0)); // White filler
+    assert(game.playMove(9, 6)); // Black
+    assert(game.playMove(0, 2)); // White filler
+
+    // Playing at (9,7) creates .XXX. with both ends open.
+    const std::vector<Move> moves = MoveGenerator::generateOrderMoves(game);
+    const Move *three = findMove(moves, 9, 7);
+
+    assert(three != nullptr);
+    assert(three->order == CellOrder::Three);
+    assertMovesAreOrdered(moves);
+}
+
+void testBrokenThree()
+{
+    Game game;
+
+    assert(game.playMove(9, 5)); // Black
+    assert(game.playMove(0, 0)); // White filler
+    assert(game.playMove(9, 7)); // Black
+    assert(game.playMove(0, 2)); // White filler
+
+    // Playing at (9,8) creates .X.XX.; filling the gap makes an open four.
+    const std::vector<Move> moves = MoveGenerator::generateOrderMoves(game);
+    const Move *three = findMove(moves, 9, 8);
+
+    assert(three != nullptr);
+    assert(three->order == CellOrder::Three);
+    assertMovesAreOrdered(moves);
+}
+
 void assertSameCandidateMoves(const Game &game)
 {
     std::vector<Move> candidates =
@@ -178,5 +214,7 @@ void runMoveGeneratorTests()
     testCapture();
     testNearbyMove();
     testOpenFour();
+    testStraightThree();
+    testBrokenThree();
     testSameCandidateMoves();
 }
