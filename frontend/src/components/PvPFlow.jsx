@@ -1,0 +1,56 @@
+import { useState } from 'react';
+import PvPSetupModal from './PvPSetupModal';
+import BackgroundSetupModal from './BackgroundSetupModal';
+
+export default function PvPFlow({ isOpen, onClose }) {
+  const [step, setStep] = useState('pvp-setup'); // 'pvp-setup' | 'background'
+  const [gameSettings, setGameSettings] = useState({
+    firstPlayerName: '',
+    secondPlayerName: '',
+    firstSelectedAvatar: 0,
+    secondSelectedAvatar: 1,
+    selectedBackground: 0,
+  });
+
+  if (!isOpen) return null;
+
+  const handlePvPSetupNext = (data) => {
+    setGameSettings((prev) => ({ ...prev, ...data }));
+    setStep('background');
+  };
+
+  const handleBackgroundSubmit = (data) => {
+    const finalSettings = { ...gameSettings, ...data };
+    console.log('Starting Local PvP Game with:', finalSettings);
+    // TODO: Navigate to game route with finalSettings
+    handleClose();
+  };
+
+  const handleClose = () => {
+    setStep('pvp-setup'); // Reset step state for next open
+    onClose();
+  };
+
+  const handleBack = () => {
+    setStep('pvp-setup');
+  };
+
+  if (step === 'pvp-setup') {
+    return (
+      <PvPSetupModal
+        isOpen={true}
+        onClose={handleClose}
+        onNext={handlePvPSetupNext}
+      />
+    );
+  }
+
+  return (
+    <BackgroundSetupModal
+      isOpen={true}
+      onClose={handleClose}
+      onBack={handleBack}
+      onSubmit={handleBackgroundSubmit}
+    />
+  );
+}

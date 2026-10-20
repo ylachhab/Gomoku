@@ -2,10 +2,13 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import PlayVsAiFlow from '../components/PlayVsAiFlow';
+import PvPFlow from '../components/PvPFlow';
 
 export default function Home() {
   // const [showModal, setShowModal] = useState(false); 
   const [isAiModalOpen, setIsAiModalOpen] = useState(false);
+  const [isLocalModalOpen, setIsLocalModalOpen] = useState(false);
+
 
   return (
     <div className=" min-h-[calc(100vh-73px)] flex flex-col justify-center items-center overflow-hidden pb-32">
@@ -39,7 +42,7 @@ export default function Home() {
             {/* Triggers AI Modal */}
             <button 
               onClick={() => setIsAiModalOpen(true)}
-              className="px-6 py-2 bg-[#e3d1b3] text-[#232C22]/85  rounded-full hover:bg-white transition-colors cursor-pointer"
+              className="px-6 py-2 bg-[#e3d1b3] text-[#232C22]/85  rounded-full hover:bg-[#E8D6BC] transition-colors cursor-pointer"
             >
               Play Now &rarr;
             </button>
@@ -54,12 +57,12 @@ export default function Home() {
             />
             <h2 className="text-xl font-bold mb-2">local PvP</h2>
             <p className="text-base md:text-lg font-inria mb-6">Play with a friend on the same device. No internet needed</p>
-            <Link 
-              to="/play" 
-              className="px-6 py-2 bg-[#e3d1b3] text-[#82463C]/85 rounded-full hover:bg-white transition-colors"
+           <button 
+              onClick={() => setIsLocalModalOpen(true)}
+              className="px-6 py-2 bg-[#e3d1b3] text-[#82463C]/85  rounded-full hover:bg-[#E8D6BC] transition-colors cursor-pointer"
             >
               Play Now &rarr;
-            </Link>
+            </button>
           </div>
 
         </div>
@@ -67,6 +70,8 @@ export default function Home() {
 
       {/* Render the Separate AI Modal Component */}
       <PlayVsAiFlow isOpen={isAiModalOpen} onClose={() => setIsAiModalOpen(false)} />
+      <PvPFlow isOpen={isLocalModalOpen} onClose={() => setIsLocalModalOpen(false)} />
+      
 
       {/* 2. Bottom Wave Section & Leaderboard Links */}
       <div className="absolute font-arya bottom-0 left-0 right-0 w-full leading-none z-20">

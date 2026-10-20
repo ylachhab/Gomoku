@@ -12,7 +12,6 @@ function Navbar() {
 
         <div className="flex items-center gap-16">
           <Link to="/" className="hover:text-white   transition-colors">Home</Link>
-          <Link to="/play" className="hover:text-white   transition-colors">Play</Link>
           <Link to="/leaderboard" className="hover:text-white   transition-colors">Leaderboard</Link>
           <Link to="/settings" className="hover:text-white   transition-colors">Settings</Link>
         </div>

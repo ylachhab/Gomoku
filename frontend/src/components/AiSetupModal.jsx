@@ -17,7 +17,7 @@ export default function AiSetupModal({ isOpen, onClose, onNext }) {
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-            <div className="relative w-full max-w-4xl bg-[#F8E7CF] text-[#2b2b22] rounded-3xl shadow-2xl overflow-hidden grid grid-cols-1 md:grid-cols-12 border border-white/30 animate-in fade-in zoom-in duration-200">
+            <div className="relative w-full max-w-3xl bg-[#F8E7CF] text-[#2b2b22] rounded-3xl shadow-2xl overflow-hidden grid grid-cols-1 md:grid-cols-12 border border-white/30 animate-in fade-in zoom-in duration-200">
 
                 {/* Close Button */}
                 <button
@@ -42,7 +42,7 @@ export default function AiSetupModal({ isOpen, onClose, onNext }) {
                                 <h3 className="font-inria text-2xl md:text-3xl font-bold text-[#2b2b22] leading-tight">
                                     Play vs AI
                                 </h3>
-                                <p className="font-inria text-lg text-gray-700 whitespace-nowrap mt-1">
+                                <p className="font-inria text-[16px] text-gray-700 whitespace-nowrap mt-1">
                                     Enter your name and choose a background.
                                 </p>
                             </div>
