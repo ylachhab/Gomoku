@@ -20,6 +20,14 @@ export default function PlayVsAiFlow({ isOpen, onClose }) {
   const handleBackgroundSubmit = (data) => {
     const finalSettings = { ...gameSettings, ...data };
     console.log('Starting game with:', finalSettings);
+    navigate('/play', {
+    state: {
+      mode: 'ai',
+      playerName: gameSettings.playerName || 'Player 1',
+      selectedAvatar: gameSettings.selectedAvatar || 0,
+      selectedBackground: data.selectedBackground || 0,
+    }
+  });
     // TODO: navigate to the actual game screen with finalSettings
     onClose();
   };

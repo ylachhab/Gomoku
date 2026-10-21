@@ -130,7 +130,7 @@ export default function Leaderboard() {
                     <img
                       src={player.badge}
                       alt={`Rank ${player.rank} Badge`}
-                      className="w-12 h-12 md:w-14 md:h-14 object-contain drop-shadow-md shrink-0"
+                      className="w-14 h-14 md:w-15 md:h-15 object-contain drop-shadow-md shrink-0"
                     />
                   ) : (
                     <span className="text-base font-bold">{player.rank}</span>
