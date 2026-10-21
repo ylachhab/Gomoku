@@ -264,7 +264,11 @@ function RightPanel({ mode, moves, status }) {
           {moves.map((m) => (
             <div key={m.num} className="flex items-center gap-2 text-text/80">
               <span className="w-4 text-text/40">{m.num}</span>
-              <span className={`inline-block w-3 h-3 rounded-full ${m.player === "black" ? "bg-black" : "bg-white border border-gray-400"}`} />
+              <img
+                src={m.player === "black" ? "/stones/blackStone.png" : "/stones/whiteStone.png"}
+                alt={m.player}
+                className="w-5 h-5 object-contain"
+              />
               <span>{m.coord}</span>
             </div>
           ))}
