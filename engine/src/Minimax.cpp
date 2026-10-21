@@ -161,6 +161,9 @@ int Minimax::minimaxAlphaBetaOrder(const Game &game, int depth, int alpha, int b
 
     const std::size_t quietMoveLimit = isRoot ? 40 : 20;
 
+    // The generator ranks quiet moves by local attacking/defensive scores.
+    // Keep the preferred move first, then retain the highest-ranked quiet moves.
+
     std::vector<Move> limitedMoves;
     limitedMoves.reserve(moves.size());
 

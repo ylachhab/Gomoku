@@ -1,8 +1,106 @@
 #include "../include/MoveGenerator.hpp"
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <set>
 #include <utility>
+
+namespace
+{
+    int scoreQuietMove(const Game &game, int row, int column)
+    {
+        const Board &board = game.getBoard();
+        const CellPlayer player = game.getCurrentPlayerCell();
+        const CellPlayer opponent = player == CellPlayer::Black ? CellPlayer::White : CellPlayer::Black;
+        const int opponentCaptures = opponent == CellPlayer::Black
+            ? game.getBlackCapturedStones() : game.getWhiteCapturedStones();
+        const int directions[][2] = {{0, 1}, {1, 0}, {1, 1}, {1, -1}};
+        const int weights[] = {0, 0, 8, 64, 512, 4096};
+        int score = 0;
+
+        for (const auto &direction : directions)
+        {
+            // Read only the four axes through this square. No board copies,
+            // move simulations or full evaluator calls are needed for ranking.
+            std::array<CellPlayer, 9> cells{};
+            std::array<bool, 9> inside{};
+            for (int offset = -4; offset <= 4; ++offset)
+            {
+                const int r = row + offset * direction[0];
+                const int c = column + offset * direction[1];
+                inside[offset + 4] = Board::isInside(r, c);
+                if (inside[offset + 4])
+                    cells[offset + 4] = board.getCell(r, c);
+            }
+
+            // Each five-cell window contains the proposed square at index 4.
+            // Reward our development and occupying the opponent's useful gaps.
+            int own = 0;
+            int enemy = 0;
+            for (int index = 0; index < 5; ++index)
+            {
+                if (cells[index] == player)
+                    ++own;
+                else if (cells[index] == opponent)
+                    ++enemy;
+            }
+            for (int start = 0; start <= 4; ++start)
+            {
+                if (inside[start] && inside[start + 4])
+                {
+                    if (enemy == 0)
+                        score += weights[own + 1];
+                    if (own == 0)
+                        score += weights[enemy + 1];
+                }
+                if (start < 4)
+                {
+                    // Slide the window: remove one cell and add one, instead
+                    // of recounting all five cells for every starting point.
+                    if (cells[start] == player)
+                        --own;
+                    else if (cells[start] == opponent)
+                        --enemy;
+                    if (cells[start + 5] == player)
+                        ++own;
+                    else if (cells[start + 5] == opponent)
+                        ++enemy;
+                }
+            }
+
+            // Occupying the capture square prevents an opponent capture.
+            // Defending against their fifth pair gets the highest quiet score.
+            for (int sign : {-1, 1})
+                if (inside[4 + sign * 3] &&
+                    cells[4 + sign] == player && cells[4 + sign * 2] == player &&
+                    cells[4 + sign * 3] == opponent)
+                    score += opponentCaptures >= 8 ? 100000 : 1000;
+        }
+        return score;
+    }
+
+    bool orderedMoveComesFirst(const Move &first, const Move &second)
+    {
+        if (first.order != second.order)
+            return static_cast<int>(first.order) < static_cast<int>(second.order);
+        if (first.order == CellOrder::Nearby && first.quietScore != second.quietScore)
+            return first.quietScore > second.quietScore;
+        if (first.order == CellOrder::Nearby)
+        {
+            const int center = BOARD_SIZE / 2;
+            const int firstDistance = (first.row - center) * (first.row - center) +
+                                      (first.column - center) * (first.column - center);
+            const int secondDistance = (second.row - center) * (second.row - center) +
+                                       (second.column - center) * (second.column - center);
+            if (firstDistance != secondDistance)
+                return firstDistance < secondDistance;
+        }
+        // Explicit ties make repeated runs deterministic.
+        if (first.row != second.row)
+            return first.row < second.row;
+        return first.column < second.column;
+    }
+}
 
 bool MoveGenerator::hasNearbyStone(const Board &board, int row, int column, int radius)
 {
@@ -230,11 +328,10 @@ std::vector<Move> MoveGenerator::generateOrderMoves(const Game &game)
                 moves.push_back({row, column, CellOrder::Three});
                 continue;
             }
-            moves.push_back({row, column, CellOrder::Nearby});
+            moves.push_back({row, column, CellOrder::Nearby, scoreQuietMove(game, row, column)});
         }
     }
-    std::sort(moves.begin(), moves.end(), [](const Move &a, const Move &b)
-              { return static_cast<int>(a.order) < static_cast<int>(b.order); });
+    std::sort(moves.begin(), moves.end(), orderedMoveComesFirst);
 
     return moves;
 }

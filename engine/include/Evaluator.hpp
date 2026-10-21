@@ -5,9 +5,6 @@
 
 class Evaluator
 {
-private:
-    static int patternScore(int length, int openEnds);
-
 public:
     static int evaluateBrokenPatterns(const Board &board, CellPlayer player);
     static int evaluateBrokenFours(const Board &board, CellPlayer player);

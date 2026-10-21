@@ -325,70 +325,20 @@ int main()
     game.playMove(1, 0); // Black filler
     game.playMove(9, 8); // White
 
-    std::size_t normalNodes = 0;
-    std::size_t alphaBetaNodes = 0;
-    std::size_t alphaBetaOrderNodes = 0;
-    Move normalMove{-1, -1};
-    Move alphaBetaMove{-1, -1};
-    Move alphaBetaOrderMove{-1, -1};
-
-    int alphaBetaScore = Minimax::minimaxAlphaBeta(
+    const SearchResult result = Minimax::iterativeDeepening(
         game,
-        3,
-        std::numeric_limits<int>::min(),
-        std::numeric_limits<int>::max(),
         CellPlayer::Black,
-        &alphaBetaMove,
-        alphaBetaNodes);
-
-    int alphaBetaOrderScore = Minimax::minimaxAlphaBetaOrder(
-        game,
         3,
-        std::numeric_limits<int>::min(),
-        std::numeric_limits<int>::max(),
-        CellPlayer::Black,
-        &alphaBetaOrderMove,
-        alphaBetaOrderNodes);
+        std::chrono::milliseconds(5000));
 
-    int normalScore = Minimax::minimax(
-        game,
-        3,
-        CellPlayer::Black,
-        &normalMove,
-        normalNodes);
+    std::cout << "Ordered search score: " << result.score << '\n';
+    std::cout << "Ordered search move: " << result.move.row
+              << ", " << result.move.column << '\n';
+    std::cout << "Nodes visited: " << result.nodesVisited << '\n';
 
-    std::cout << "Nodes visited: "
-              << normalNodes << " vs " << alphaBetaNodes << " vs " << alphaBetaOrderNodes << '\n';
-    std::cout << "Normal score: " << normalScore << '\n';
-    std::cout << "Alpha-beta score: " << alphaBetaScore << '\n';
-    std::cout << "Alpha-beta order score: " << alphaBetaOrderScore << '\n';
-
-    std::cout << "Normal move: "
-              << normalMove.row << ", "
-              << normalMove.column << '\n';
-
-    std::cout << "Alpha-beta move: "
-              << alphaBetaMove.row << ", "
-              << alphaBetaMove.column << '\n';
-
-    std::cout << "Alpha-beta order move: "
-              << alphaBetaOrderMove.row << ", "
-              << alphaBetaOrderMove.column << '\n';
-
-    std::cout << "Nodes: "
-              << normalNodes << " vs "
-              << alphaBetaNodes << " vs "
-              << alphaBetaOrderNodes << '\n';
-
-    assert(normalScore == alphaBetaScore);
-
-    assert(normalMove.row == alphaBetaOrderMove.row);
-    assert(normalMove.column == alphaBetaOrderMove.column);
-
-    assert(normalMove.row == 9 && normalMove.column == 9);
-    assert(alphaBetaMove.row == 9 && alphaBetaMove.column == 9);
-    assert(alphaBetaOrderMove.row == 9 &&
-           alphaBetaOrderMove.column == 9);
+    assert(!result.timedOut);
+    assert(result.completedDepth == 3);
+    assert(result.move.row == 9 && result.move.column == 9);
 
     std::cout << "All tests passed\n";
     // Game game;

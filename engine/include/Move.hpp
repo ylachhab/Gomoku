@@ -17,6 +17,7 @@ struct Move {
     int row;
     int column;
     CellOrder order;
+    int quietScore = 0; // Ordering hint for Nearby moves, not a minimax score.
 };
 
 #endif // MOVE_HPP

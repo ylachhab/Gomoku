@@ -1,60 +1,206 @@
 #include "../include/Evaluator.hpp"
-#include "../include/Rules.hpp"
-#include "../include/MoveGenerator.hpp"
 #include <array>
 
-int Evaluator::evaluate(const Game &game, CellPlayer aiPlayer)
+namespace
 {
-    CellPlayer opponent = (aiPlayer == CellPlayer::Black) ? CellPlayer::White : CellPlayer::Black;
-    if (game.getWinnerCell() == aiPlayer)
-        return Evaluator::WIN_SCORE;
-    if (game.getWinnerCell() == opponent)
-        return -Evaluator::WIN_SCORE;
-    if (game.getGameStatus() == GameStatus::Draw)
+    struct BoardLine
+    {
+        std::array<CellPlayer, BOARD_SIZE> cells{};
+        std::array<int, BOARD_SIZE> boardIndices{};
+        int length = 0;
+    };
+
+    // N rows + N columns + two sets of (2N - 1) diagonals.
+    using BoardLines = std::array<BoardLine, 6 * BOARD_SIZE - 2>;
+
+    void extractBoardLine(const Board &board, BoardLine &line,
+                          int row, int column, int rowStep, int columnStep)
+    {
+        line.length = 0;
+        while (Board::isInside(row, column))
+        {
+            line.cells[line.length] = board.getCell(row, column);
+            line.boardIndices[line.length] = row * BOARD_SIZE + column;
+            ++line.length;
+            row += rowStep;
+            column += columnStep;
+        }
+    }
+
+    BoardLines extractBoardLines(const Board &board)
+    {
+        BoardLines lines;
+        std::size_t next = 0;
+        for (int index = 0; index < BOARD_SIZE; ++index)
+        {
+            extractBoardLine(board, lines[next++], index, 0, 0, 1); // Rows, left to right.
+            extractBoardLine(board, lines[next++], 0, index, 1, 0); // Columns, top to bottom.
+            extractBoardLine(board, lines[next++], 0, index, 1, 1); // Down-right diagonals from the top.
+            extractBoardLine(board, lines[next++], 0, index, 1, -1); // Down-left diagonals from the top.
+        }
+        // Exclude the top corners here: those diagonals were already extracted.
+        for (int row = 1; row < BOARD_SIZE; ++row)
+        {
+            extractBoardLine(board, lines[next++], row, 0, 1, 1);
+            extractBoardLine(board, lines[next++], row, BOARD_SIZE - 1, 1, -1);
+        }
+        return lines;
+    }
+
+    int patternScore(int length, int openEnds)
+    {
+        if (length >= 5)
+            return 200000;
+        if (length == 4)
+        {
+            if (openEnds == 2)
+                return 100000;
+            if (openEnds == 1)
+                return 10000;
+        }
+        if (length == 3)
+        {
+            if (openEnds == 2)
+                return 5000;
+            if (openEnds == 1)
+                return 500;
+        }
+        if (length == 2 && openEnds == 2)
+            return 100;
         return 0;
-
-    int score = 0;
-
-    const Board &board = game.getBoard();
-
-    int aiCaptures = (aiPlayer == CellPlayer::Black) ? game.getBlackCapturedStones() : game.getWhiteCapturedStones();
-    int opponentCaptures = (opponent == CellPlayer::Black) ? game.getBlackCapturedStones() : game.getWhiteCapturedStones();
-
-    score += evaluatePatterns(board, aiPlayer);
-    score += evaluateBrokenPatterns(board, aiPlayer);
-    score += evaluateCaptureThreats(game, aiPlayer);
-
-    score -= evaluatePatterns(board, opponent);
-    score -= evaluateBrokenPatterns(board, opponent);
-    score -= evaluateCaptureThreats(game, opponent);
-
-    score += aiCaptures * 500;
-    score -= opponentCaptures * 500;
-
-    return score;
-}
-
-int Evaluator::patternScore(int length, int openEnds)
-{
-    if (length >= 5)
-        return 200000;
-    if (length == 4)
-    {
-        if (openEnds == 2)
-            return 100000;
-        if (openEnds == 1)
-            return 10000;
     }
-    if (length == 3)
+
+    struct PatternScores
     {
-        if (openEnds == 2)
-            return 5000;
-        if (openEnds == 1)
-            return 500;
+        int black = 0;
+        int white = 0;
+
+        int forPlayer(CellPlayer player) const
+        {
+            return player == CellPlayer::Black ? black : white;
+        }
+    };
+
+    struct PatternOptions
+    {
+        bool contiguous = true;
+        bool brokenFours = true;
+        bool brokenThrees = true;
+    };
+
+    void addScore(PatternScores &scores, CellPlayer player, int value)
+    {
+        if (player == CellPlayer::Black)
+            scores.black += value;
+        else if (player == CellPlayer::White)
+            scores.white += value;
     }
-    if (length == 2 && openEnds == 2)
-        return 100;
-    return 0;
+
+    struct UncachedLegality
+    {
+        bool isLegal(const Board &board, int square, CellPlayer player)
+        {
+            return Game::isLegalMove(board, square / BOARD_SIZE, square % BOARD_SIZE, player);
+        }
+    };
+
+    // Fixed-position benchmarks found no useful benefit from caching.
+    using DefaultLegality = UncachedLegality;
+
+    template <typename LegalityChecker>
+    void scoreLegalGap(const Board &board, const BoardLine &line, int gap,
+                       CellPlayer player, int weight, PatternScores &scores, LegalityChecker &legality)
+    {
+        // Other axes can make a matching pattern's gap illegal.
+        const int square = line.boardIndices[gap];
+        if (legality.isLegal(board, square, player))
+            addScore(scores, player, weight);
+    }
+
+    template <typename LegalityChecker>
+    PatternScores evaluateLine(const Board &board, const BoardLine &line, const PatternOptions &options,
+                               LegalityChecker &legality)
+    {
+        PatternScores scores;
+        for (int start = 0; start < line.length; ++start)
+        {
+            const CellPlayer player = line.cells[start];
+            if (options.contiguous && player != CellPlayer::Empty &&
+                (start == 0 || line.cells[start - 1] != player))
+            {
+                int end = start + 1;
+                while (end < line.length && line.cells[end] == player)
+                    ++end;
+                int openEnds = 0;
+                if (start > 0 && line.cells[start - 1] == CellPlayer::Empty)
+                    ++openEnds;
+                if (end < line.length && line.cells[end] == CellPlayer::Empty)
+                    ++openEnds;
+                addScore(scores, player, patternScore(end - start, openEnds));
+            }
+
+            // X.XXX, XX.XX, XXX.X: both endpoints are stones of one color,
+            // and the three interior cells contain exactly one empty gap.
+            if (options.brokenFours && start + 5 <= line.length &&
+                player != CellPlayer::Empty && line.cells[start + 4] == player)
+            {
+                int gap = -1;
+                bool match = true;
+                for (int offset = 1; offset <= 3; ++offset)
+                {
+                    const CellPlayer cell = line.cells[start + offset];
+                    if (cell == CellPlayer::Empty && gap == -1)
+                        gap = start + offset;
+                    else if (cell != player)
+                    {
+                        match = false;
+                        break;
+                    }
+                }
+                if (match && gap != -1)
+                    scoreLegalGap(board, line, gap, player, 30000, scores, legality);
+            }
+
+            // .XX.X. and .X.XX.: identify the color from the first stone
+            // instead of checking the window separately for Black and White.
+            if (options.brokenThrees && start + 6 <= line.length &&
+                player == CellPlayer::Empty && line.cells[start + 5] == CellPlayer::Empty)
+            {
+                const CellPlayer color = line.cells[start + 1];
+                if (color == CellPlayer::Empty || line.cells[start + 4] != color)
+                    continue;
+                int gap = -1;
+                if (line.cells[start + 2] == color && line.cells[start + 3] == CellPlayer::Empty)
+                    gap = start + 3;
+                else if (line.cells[start + 2] == CellPlayer::Empty && line.cells[start + 3] == color)
+                    gap = start + 2;
+                if (gap != -1)
+                    scoreLegalGap(board, line, gap, color, 3000, scores, legality);
+            }
+        }
+        return scores;
+    }
+
+    template <typename LegalityChecker>
+    PatternScores evaluateLinesUsing(const Board &board, const BoardLines &lines,
+                                     const PatternOptions &options, LegalityChecker &legality)
+    {
+        PatternScores scores;
+        for (const BoardLine &line : lines)
+        {
+            const PatternScores current = evaluateLine(board, line, options, legality);
+            scores.black += current.black;
+            scores.white += current.white;
+        }
+        return scores;
+    }
+
+    PatternScores evaluateLines(const Board &board, const BoardLines &lines, const PatternOptions &options)
+    {
+        DefaultLegality legality;
+        return evaluateLinesUsing(board, lines, options, legality);
+    }
+
 }
 
 namespace
@@ -137,20 +283,6 @@ int Evaluator::evaluateCaptureThreats(
                     row,
                     column,
                     player);
-
-            if (capturedPairs == 0)
-                continue;
-
-            // Check legality only when the move can capture.
-            if (!Game::isLegalMove(
-                    board,
-                    row,
-                    column,
-                    player))
-            {
-                continue;
-            }
-
             score += capturedPairs * 1000;
         }
     }
@@ -158,250 +290,55 @@ int Evaluator::evaluateCaptureThreats(
     return score;
 }
 
-// int Evaluator::evaluateCaptureThreats(const Game &game, CellPlayer player)
-// {
-//     int score = 0;
-//     Board board = game.getBoard();
-
-//     for (int row = 0; row < BOARD_SIZE; row++)
-//     {
-//         for (int column = 0; column < BOARD_SIZE; column++)
-//         {
-//             if (!board.isEmptyCell(row, column))
-//                 continue;
-
-//             if (!Game::isLegalMove(board, row, column, player))
-//                 continue;
-
-//             Board simulatedBoard = board;
-
-//             if (!simulatedBoard.placeStone(row, column, player))
-//                 continue;
-
-//             int captures = Rules::applyCaptures(simulatedBoard, row, column, player);
-
-//             score += captures * 1000;
-//         }
-//     }
-//     return score;
-// }
-
 int Evaluator::evaluatePatterns(const Board &board, CellPlayer player)
 {
-    int score = 0;
-    const int directions[][2] = {
-        {0, 1},
-        {1, 0},
-        {1, 1},
-        {1, -1}};
-
-    for (int row = 0; row < BOARD_SIZE; row++)
-    {
-        for (int column = 0; column < BOARD_SIZE; column++)
-        {
-            if (board.getCell(row, column) != player)
-                continue;
-
-            for (const auto &direction : directions)
-            {
-                int rowStep = direction[0];
-                int columnStep = direction[1];
-                int previousRow = row - rowStep;
-                int previousColumn = column - columnStep;
-
-                if (Board::isInside(previousRow, previousColumn) && board.getCell(previousRow, previousColumn) == player)
-                    continue;
-
-                int length = 0;
-                int openEnds = 0;
-                int currentRow = row;
-                int currentColumn = column;
-                while (Board::isInside(currentRow, currentColumn) && board.getCell(currentRow, currentColumn) == player)
-                {
-                    length++;
-                    currentRow += rowStep;
-                    currentColumn += columnStep;
-                }
-
-                if (Board::isInside(currentRow, currentColumn) && board.getCell(currentRow, currentColumn) == CellPlayer::Empty)
-                    openEnds++;
-                if (Board::isInside(previousRow, previousColumn) && board.getCell(previousRow, previousColumn) == CellPlayer::Empty)
-                    openEnds++;
-                score += patternScore(length, openEnds);
-            }
-        }
-    }
-    return score;
-}
-
-namespace
-{
-    struct BrokenThreePattern
-    {
-        std::array<CellPlayer, 6> cells;
-        int gapIndex;
-    };
-    struct BrokenFourPattern
-    {
-        std::array<CellPlayer, 5> cells;
-        int gapIndex;
-    };
+    return evaluateLines(board, extractBoardLines(board), PatternOptions{true, false, false}).forPlayer(player);
 }
 
 int Evaluator::evaluateBrokenFours(const Board &board, CellPlayer player)
 {
-    int score = 0;
-    const std::array<BrokenThreePattern, 3> patterns = {{
-        {{player,
-          CellPlayer::Empty,
-          player,
-          player, player},
-         1}, // X . X X X
-        {{player,
-          player,
-          CellPlayer::Empty,
-          player, player},
-         2}, // X X . X X
-        {{
-             player,
-             player,
-             player,
-             CellPlayer::Empty,
-             player,
-         },
-         3}, // X X X . X
-
-    }}; // . X . X X .
-
-    const int directions[][2] = {
-        {0, 1},
-        {1, 0},
-        {1, 1},
-        {1, -1}};
-    for (const auto &pattern : patterns)
-    {
-        for (int row = 0; row < BOARD_SIZE; row++)
-        {
-            for (int column = 0; column < BOARD_SIZE; column++)
-            {
-                for (const auto &direction : directions)
-                {
-                    int rowStep = direction[0];
-                    int columnStep = direction[1];
-
-                    bool match = true;
-                    for (int index = 0; index < 5; index++)
-                    {
-                        int currentRow = row + index * rowStep;
-                        int currentColumn = column + index * columnStep;
-
-                        if (!Board::isInside(currentRow, currentColumn) ||
-                            board.getCell(currentRow, currentColumn) != pattern.cells[index])
-                        {
-                            match = false;
-                            break;
-                        }
-                    }
-
-                    if (match)
-                    {
-                        int gapRow =
-                            row + pattern.gapIndex * rowStep;
-
-                        int gapColumn =
-                            column + pattern.gapIndex * columnStep;
-
-                        if (Game::isLegalMove(
-                                board,
-                                gapRow,
-                                gapColumn,
-                                player))
-                        {
-                            score += 30000;
-                        }
-                    }
-                }
-            }
-        }
-    }
-    return score;
+    return evaluateLines(board, extractBoardLines(board), PatternOptions{false, true, false}).forPlayer(player);
 }
 
 int Evaluator::evaluateBrokenThrees(const Board &board, CellPlayer player)
 {
-    int score = 0;
-    const std::array<BrokenThreePattern, 2> patterns = {{{{CellPlayer::Empty,
-                                                           player,
-                                                           player,
-                                                           CellPlayer::Empty,
-                                                           player,
-                                                           CellPlayer::Empty},
-                                                          3}, //. X X . X .
-
-                                                         {{CellPlayer::Empty,
-                                                           player,
-                                                           CellPlayer::Empty,
-                                                           player,
-                                                           player,
-                                                           CellPlayer::Empty},
-                                                          2}}}; // . X . X X .
-
-    const int directions[][2] = {
-        {0, 1},
-        {1, 0},
-        {1, 1},
-        {1, -1}};
-    for (const auto &pattern : patterns)
-    {
-        for (int row = 0; row < BOARD_SIZE; row++)
-        {
-            for (int column = 0; column < BOARD_SIZE; column++)
-            {
-                for (const auto &direction : directions)
-                {
-                    int rowStep = direction[0];
-                    int columnStep = direction[1];
-
-                    bool match = true;
-                    for (int index = 0; index < 6; index++)
-                    {
-                        int currentRow = row + index * rowStep;
-                        int currentColumn = column + index * columnStep;
-
-                        if (!Board::isInside(currentRow, currentColumn) ||
-                            board.getCell(currentRow, currentColumn) != pattern.cells[index])
-                        {
-                            match = false;
-                            break;
-                        }
-                    }
-
-                    if (match)
-                    {
-                        int gapRow =
-                            row + pattern.gapIndex * rowStep;
-
-                        int gapColumn =
-                            column + pattern.gapIndex * columnStep;
-
-                        if (Game::isLegalMove(
-                                board,
-                                gapRow,
-                                gapColumn,
-                                player))
-                        {
-                            score += 3000;
-                        }
-                    }
-                }
-            }
-        }
-    }
-    return score;
+    return evaluateLines(board, extractBoardLines(board), PatternOptions{false, false, true}).forPlayer(player);
 }
 
 int Evaluator::evaluateBrokenPatterns(const Board &board, CellPlayer player)
 {
-    return evaluateBrokenFours(board, player) +
-           evaluateBrokenThrees(board, player);
+    const BoardLines lines = extractBoardLines(board);
+    return evaluateLines(board, lines, PatternOptions{false, true, true}).forPlayer(player);
+}
+
+namespace
+{
+    template <typename LegalityChecker>
+    int evaluatePositionUsing(const Game &game, CellPlayer aiPlayer, LegalityChecker &legality)
+    {
+        const CellPlayer opponent = aiPlayer == CellPlayer::Black ? CellPlayer::White : CellPlayer::Black;
+        if (game.getWinnerCell() == aiPlayer)
+            return Evaluator::WIN_SCORE;
+        if (game.getWinnerCell() == opponent)
+            return -Evaluator::WIN_SCORE;
+        if (game.getGameStatus() == GameStatus::Draw)
+            return 0;
+
+        const Board &board = game.getBoard();
+        // Reuse the same extracted lines for every pattern type and both players.
+        const BoardLines lines = extractBoardLines(board);
+        const PatternScores scores = evaluateLinesUsing(board, lines, PatternOptions{}, legality);
+        int score = scores.forPlayer(aiPlayer) - scores.forPlayer(opponent);
+        score += Evaluator::evaluateCaptureThreats(game, aiPlayer) - Evaluator::evaluateCaptureThreats(game, opponent);
+
+        const int aiCaptures = aiPlayer == CellPlayer::Black ? game.getBlackCapturedStones() : game.getWhiteCapturedStones();
+        const int opponentCaptures = opponent == CellPlayer::Black ? game.getBlackCapturedStones() : game.getWhiteCapturedStones();
+        return score + (aiCaptures - opponentCaptures) * 500;
+    }
+}
+
+int Evaluator::evaluate(const Game &game, CellPlayer aiPlayer)
+{
+    DefaultLegality legality;
+    return evaluatePositionUsing(game, aiPlayer, legality);
 }
