@@ -157,8 +157,10 @@ std::pair<int, int> AI::findBestAIMove() {
     nodeCounter = 0;
 
     auto candidates = selectCandidatesFast(aiColor, 10);
+    // if (candidates.empty())
+    //     return {-1, -1};
     if (candidates.empty())
-        return {-1, -1};
+        return {9, 9};   // empty board: open in the center
 
     int reachedDepth = 0;
     std::pair<int, int> bestMoveOverall = {candidates[0].x, candidates[0].y};

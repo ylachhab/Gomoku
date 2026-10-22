@@ -24,6 +24,7 @@ class AI {
     mutable unsigned int nodeCounter = 0;
   public:
     AI(Rules& r, Cell color) : rules(r), aiColor(color){};
+    void setColor(Cell color) { aiColor = color; };
     std::vector<std::pair<int,int>> generateCandidates() const;
     std::vector<Move> selectCandidates(Cell player, size_t nodeTopN) const;
     std::vector<Move> selectCandidatesFast(Cell player, size_t TopN) const;

@@ -21,6 +21,10 @@ std::string resultToString(MoveResult r)
         return "WIN_ALIGNMENT";
     case MOVE_WIN_CAPTURE:
         return "WIN_CAPTURE";
+    case MOVE_DENIED:
+        return "NOT_YOUR_TURN";
+    case GAME_OVER:
+        return "GAME_OVER";
     }
     return "UNKNOWN";
 }
@@ -46,10 +50,19 @@ std::string extraJson(const Rules &board)
     return o.str();
 }
 
+void sendError(const std::string &code, const std::string &message)
+{
+    std::cout << "{\"type\":\"error\",\"code\":\"" << code
+              << "\",\"message\":\"" << message << "\"}" << std::endl;
+}
+
 int main()
 {
     Rules board;
     Cell aiColor = WHITE;
+    Cell humanColor = BLACK;
+    bool pva = true;
+    bool gameOver = false;
     AI ai(board, aiColor);
 
     std::string line;
@@ -66,17 +79,24 @@ int main()
                 int x = -1, y = -1;
                 if (!(iss >> x >> y))
                 {
-                    std::cout
-                        << "{\"type\":\"error\",\"message\":\"Expected MOVE x y with integer coordinates\"}"
-                        << std::endl;
+                    sendError("INVALID", "Expected MOVE x y with integer coordinates");
                     continue;
                 }
 
                 if (!board.isInside(x, y))
                 {
-                    std::cout
-                        << "{\"type\":\"error\",\"message\":\"Coordinates must be between 0 and 18\"}"
-                        << std::endl;
+                    sendError("INVALID", "Coordinates must be between 0 and 18");
+                    continue;
+                }
+                if (gameOver)
+                {
+                    sendError("GAME_OVER", "The game is over, start a new one");
+                    continue;
+                }
+
+                if (pva && board.getplayer() != humanColor)
+                {
+                    sendError("NOT_YOUR_TURN", "It is the AI's turn");
                     continue;
                 }
 
@@ -88,6 +108,8 @@ int main()
                     winner = board.getPendingWinner();
                 else if (result == MOVE_WIN_ALIGNMENT || result == MOVE_WIN_CAPTURE)
                     winner = mover;
+                if (winner != EMPTY)
+                    gameOver = true;
 
                 std::cout << "{"
                           << "\"type\":\"move\","
@@ -101,10 +123,32 @@ int main()
             }
             else if (command == "AI_MOVE")
             {
+                if (gameOver)
+                {
+                    sendError("GAME_OVER", "The game is over, start a new one");
+                    continue;
+                }
+                if (!pva)
+                {
+                    sendError("INVALID", "AI_MOVE is only available in pva mode");
+                    continue;
+                }
+                if (board.getplayer() != aiColor)
+                {
+                    sendError("NOT_YOUR_TURN", "It is the human's turn");
+                    continue;
+                }
+
                 auto start = std::chrono::steady_clock::now();
                 std::pair<int, int> move = ai.findBestAIMove();
                 auto end = std::chrono::steady_clock::now();
                 double ms = std::chrono::duration<double, std::milli>(end - start).count();
+
+                if (!board.isInside(move.first, move.second))
+                {
+                    sendError("INVALID", "AI found no move");
+                    continue;
+                }
 
                 Cell mover = board.getplayer();
                 MoveResult result = board.applyMove(move.first, move.second);
@@ -113,7 +157,8 @@ int main()
                 if (result == MOVE_WIN_ALIGNMENT_CONFERM)
                     winner = board.getPendingWinner();
                 else if (result == MOVE_WIN_ALIGNMENT || result == MOVE_WIN_CAPTURE)
-                    winner = mover;
+                    winner = mover;if (winner != EMPTY)
+                    gameOver = true;
 
                 std::cout << "{"
                           << "\"type\":\"move\","
@@ -128,7 +173,27 @@ int main()
             }
             else if (command == "NEW_GAME")
             {
+                std::string mode, color;
+                iss >> mode >> color;
+ 
+                if (mode != "pva" && mode != "pvp")
+                {
+                    sendError("INVALID", "Mode must be pva or pvp");
+                    continue;
+                }
+                if (color != "black" && color != "white")
+                {
+                    sendError("INVALID", "Color must be black or white");
+                    continue;
+                }
+ 
+                pva = (mode == "pva");
+                humanColor = (color == "black") ? BLACK : WHITE;
+                aiColor = (humanColor == BLACK) ? WHITE : BLACK;
+                ai.setColor(aiColor);
+
                 board.reset();
+                gameOver = false; 
                 std::cout << "{\"type\":\"new_game\",\"ok\":true}" << std::endl;
             }
             else

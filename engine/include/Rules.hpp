@@ -13,7 +13,9 @@ enum MoveResult {
     MOVE_DOUBLE_THREE,
     MOVE_WIN_ALIGNMENT,
     MOVE_WIN_ALIGNMENT_CONFERM,
-    MOVE_WIN_CAPTURE
+    MOVE_WIN_CAPTURE,
+    MOVE_DENIED,
+    GAME_OVER
 };
 
 struct MoveRecord {
