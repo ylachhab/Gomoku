@@ -171,6 +171,41 @@ int main()
                           << extraJson(board)
                           << "}" << std::endl;
             }
+            else if (command == "HINT") {
+                if (gameOver) {
+                    sendError("GAME_OVER", "The game is over, start a new one");
+                    continue;
+                }
+                if (pvai && board.getplayer() != humanColor)
+                {
+                    sendError("NOT_YOUR_TURN", "It is the human's turn");
+                    continue;
+                }
+
+                // Search for whoever is to move, WITHOUT playing the move.
+                Cell turn = board.getplayer();
+                ai.setColor(turn);
+                auto start = std::chrono::steady_clock::now();
+                std::pair<int, int> move = ai.findBestAIMove();
+                auto end = std::chrono::steady_clock::now();
+                ai.setColor(aiColor);   // restore the AI's real color
+                double ms = std::chrono::duration<double, std::milli>(end - start).count();
+ 
+                if (!board.isInside(move.first, move.second))
+                {
+                    sendError("INVALID", "No move found");
+                    continue;
+                }
+ 
+                std::cout << "{"
+                          << "\"type\":\"suggest\","
+                          << "\"x\":" << move.first << ","
+                          << "\"y\":" << move.second << ","
+                          << "\"player\":\"" << colorToString(turn) << "\","
+                          << "\"timeMs\":" << ms
+                          << "}" << std::endl;
+                
+            }
             else if (command == "NEW_GAME")
             {
                 std::string mode, color;
@@ -196,6 +231,7 @@ int main()
                 gameOver = false; 
                 std::cout << "{\"type\":\"new_game\",\"ok\":true}" << std::endl;
             }
+            
             else
             {
                 std::cerr << "Unknown command: " << command << std::endl;

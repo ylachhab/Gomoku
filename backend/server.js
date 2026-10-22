@@ -29,8 +29,27 @@ console.log("WebSocket server listening on ws://localhost:8080");
 let currentClient = null;
 let game = { mode: null, humanColor: null };
 
-function sendError(ws, message) {
-  ws.send(JSON.stringify({ type: "error", message }));
+// true from the moment a command is sent to the engine until its final reply
+// (for a human move in pva, "final" = the AI's answer). While busy, new
+// commands are refused so nothing queues up behind the AI's thinking time.
+let busy = false;
+
+function sendError(ws, message, code) {
+  const err = { type: "error", message };
+  if (code) err.code = code;
+  ws.send(JSON.stringify(err));
+}
+
+// Returns true (and tells the client) if the engine is busy.
+function refuseIfBusy(ws) {
+  if (!busy) return false;
+  sendError(ws, "Please wait for the current action to finish", "BUSY");
+  return true;
+}
+
+function toEngine(command) {
+  busy = true;
+  engine.stdin.write(command + "\n");
 }
 
 wss.on("connection", (ws) => {
@@ -65,7 +84,8 @@ wss.on("connection", (ws) => {
         sendError(ws, "x and y must be integers between 0 and 18");
         return;
       }
-      engine.stdin.write(`MOVE ${x} ${y}\n`);
+      if (refuseIfBusy(ws)) return;
+      toEngine(`MOVE ${x} ${y}`);
     } else if (data.type === "new_game") {
       // NEW_GAME <mode> <humanColor>
       const mode = data.mode;
@@ -78,9 +98,17 @@ wss.on("connection", (ws) => {
         sendError(ws, "humanColor must be black or white");
         return;
       }
+
+      if (refuseIfBusy(ws)) return;
+
       game = { mode, humanColor: humanColor.toUpperCase() };
-      engine.stdin.write(`NEW_GAME ${mode} ${humanColor}\n`);
-    } else {
+      toEngine(`NEW_GAME ${mode} ${humanColor}`);
+    }
+    else if (data.type === "hint") {
+      if (refuseIfBusy(ws)) return;
+      toEngine("HINT\n");
+    } 
+    else {
       sendError(ws, "Unknown message type");
     }
   });
@@ -101,25 +129,19 @@ engineOut.on("line", (line) => {
   try {
     const msg = JSON.parse(line);
 
-    // Human plays WHITE -> the AI (BLACK) must open the game
-    if (
-      msg.type === "new_game" &&
-      msg.ok &&
-      game.mode === "pvai" &&
-      game.humanColor === "WHITE"
-    ) {
-      engine.stdin.write("AI_MOVE\n");
-    }
-
-    // After a valid, non-winning HUMAN move in pvai -> AI answers
-    if (
-      msg.type === "move" &&
-      msg.result === "OK" &&
-      !msg.winner &&
-      game.mode === "pvai" &&
-      msg.player === game.humanColor
-    ) {
-      engine.stdin.write("AI_MOVE\n");
+    const aiOpens =
+      msg.type === "new_game" && msg.ok &&
+      game.mode === "pvai" && game.humanColor === "WHITE";
+ 
+    // Valid, non-winning HUMAN move in pvai -> the AI answers
+    const aiAnswers =
+      msg.type === "move" && msg.result === "OK" && !msg.winner &&
+      game.mode === "pvai" && msg.player === game.humanColor;
+ 
+    if (aiOpens || aiAnswers) {
+      engine.stdin.write("AI_MOVE\n");   // stay busy until the AI replies
+    } else {
+      busy = false;                      // this was the final reply
     }
   } catch (e) {
     // not JSON, ignore
