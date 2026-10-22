@@ -70,8 +70,8 @@ wss.on("connection", (ws) => {
       // NEW_GAME <mode> <humanColor>
       const mode = data.mode;
       const humanColor = data.humanColor || "black";
-      if (mode !== "pva" && mode !== "pvp") {
-        sendError(ws, "Mode must be pva or pvp");
+      if (mode !== "pvai" && mode !== "pvp") {
+        sendError(ws, "Mode must be pvai or pvp");
         return;
       }
       if (humanColor !== "black" && humanColor !== "white") {
@@ -105,18 +105,18 @@ engineOut.on("line", (line) => {
     if (
       msg.type === "new_game" &&
       msg.ok &&
-      game.mode === "pva" &&
+      game.mode === "pvai" &&
       game.humanColor === "WHITE"
     ) {
       engine.stdin.write("AI_MOVE\n");
     }
 
-    // After a valid, non-winning HUMAN move in pva -> AI answers
+    // After a valid, non-winning HUMAN move in pvai -> AI answers
     if (
       msg.type === "move" &&
       msg.result === "OK" &&
       !msg.winner &&
-      game.mode === "pva" &&
+      game.mode === "pvai" &&
       msg.player === game.humanColor
     ) {
       engine.stdin.write("AI_MOVE\n");

@@ -61,7 +61,7 @@ int main()
     Rules board;
     Cell aiColor = WHITE;
     Cell humanColor = BLACK;
-    bool pva = true;
+    bool pvai = true;
     bool gameOver = false;
     AI ai(board, aiColor);
 
@@ -94,7 +94,7 @@ int main()
                     continue;
                 }
 
-                if (pva && board.getplayer() != humanColor)
+                if (pvai && board.getplayer() != humanColor)
                 {
                     sendError("NOT_YOUR_TURN", "It is the AI's turn");
                     continue;
@@ -128,9 +128,9 @@ int main()
                     sendError("GAME_OVER", "The game is over, start a new one");
                     continue;
                 }
-                if (!pva)
+                if (!pvai)
                 {
-                    sendError("INVALID", "AI_MOVE is only available in pva mode");
+                    sendError("INVALID", "AI_MOVE is only available in pvai mode");
                     continue;
                 }
                 if (board.getplayer() != aiColor)
@@ -176,9 +176,9 @@ int main()
                 std::string mode, color;
                 iss >> mode >> color;
  
-                if (mode != "pva" && mode != "pvp")
+                if (mode != "pvai" && mode != "pvp")
                 {
-                    sendError("INVALID", "Mode must be pva or pvp");
+                    sendError("INVALID", "Mode must be pvai or pvp");
                     continue;
                 }
                 if (color != "black" && color != "white")
@@ -187,7 +187,7 @@ int main()
                     continue;
                 }
  
-                pva = (mode == "pva");
+                pvai = (mode == "pvai");
                 humanColor = (color == "black") ? BLACK : WHITE;
                 aiColor = (humanColor == BLACK) ? WHITE : BLACK;
                 ai.setColor(aiColor);
