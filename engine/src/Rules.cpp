@@ -306,6 +306,7 @@ int Rules::getMaxAlignment(int x, int y, Cell player) const {
 }
  
 int Rules::getFreedom(int x, int y, int dx, int dy, int forwardCount, int backwardCount, Cell player, int length) const {
+    (void)player;
     if (length >= 5) {
         return 100000;
     }
@@ -338,6 +339,7 @@ int Rules::getFreedom(int x, int y, int dx, int dy, int forwardCount, int backwa
 }
  
 bool Rules::hasSpaceForFive(int x, int y, int dx, int dy, Cell player, int length) const{
+    (void)length;
 	int forwardSpace = 0;
 	int backwardSpace = 0;
 	int cx = x + dx, cy = y + dy;

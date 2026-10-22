@@ -187,7 +187,9 @@ std::pair<int, int> AI::findBestAIMove() {
             break;
         bestMoveOverall = bestMoveThisDepth;
         reachedDepth = depth;
-        std::cout << "depth " << reachedDepth << ", nodes " << nodeCounter << std::endl;
+
+        std::cerr << "depth " << reachedDepth << ", nodes " << nodeCounter << std::endl;
+        // std::cout << "depth " << reachedDepth << ", nodes " << nodeCounter << std::endl;
 
     }
 
