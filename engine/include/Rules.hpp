@@ -37,7 +37,6 @@ class Rules {
     bool pendingWin;
     Cell pendingWinner;
     std::vector<std::pair<int, int>> placedStones;
-    std::vector<std::pair<int, int>> lastCaptured;
   public:  
     Rules();
     ~Rules();
@@ -62,18 +61,19 @@ class Rules {
     std::vector<std::pair<int, int>> collectWinningLine(int x, int y, int dx, int dy, Cell player, int limit) const;
     bool isVulnerableToCapture(int x, int y, Cell player) const;
     bool checkVulnerableDirection(int x, int y, int dx, int dy, Cell player) const;
-    std::vector<std::string> buildStrip(int x, int y, int dx, int dy, Cell player) const;
-    bool stripHasFreeThree(std::vector<std::string> strip) const;
+    void buildStrip(int x, int y, int dx, int dy, Cell player, char strip[9]) const;
+    bool stripHasFreeThree(const char strip[9]) const;
+    int capturePairsAt(int x, int y, Cell player) const;
+    bool hasUnbreakableFive(int x, int y, Cell player) const;
+    bool hasPendingWin() const;
     bool isDoubleThree(int x, int y, Cell player) const;
     int getMaxAlignment(int x, int y, Cell player) const;
     int getFreedom(int x, int y, int dx, int dy, int forwardCount, int backwardCount, Cell player, int length) const;
     const std::vector<std::pair<int, int>>& getPlacedStones() const;
-    const std::vector<std::pair<int, int>>& getLastCaptured() const;
     bool hasSpaceForFive(int x, int y, int dx, int dy, Cell player, int length) const;
     MoveResult applyMove(int x, int y);
     MoveRecord playMove(int x, int y);
     void undoMove(const MoveRecord& rec);
-    void reset();
 };
  
 #endif

@@ -20,7 +20,7 @@ Rules::Rules() {
 Rules::~Rules() {}
  
 int Rules::getBoardSize() const { return size; }
-
+ 
 Cell Rules::getCell(int x, int y) const {
     if (isInside(x, y))
         return grid[x][y];
@@ -44,12 +44,7 @@ std::pair<int, int> Rules::getLastMove() const {
 const std::vector<std::pair<int, int>>& Rules::getPlacedStones() const {
     return placedStones;
 }
-
-const std::vector<std::pair<int, int>>& Rules::getLastCaptured() const {
-    return lastCaptured;
-}
-
-
+ 
 bool Rules::placeStone(int x, int y) {
     if (isInside(x, y) && isEmpty(x, y)) {
         grid[x][y] = currentPlayer;
@@ -61,8 +56,6 @@ bool Rules::placeStone(int x, int y) {
     }
     return false;
 }
- 
-
  
 void Rules::undoStone(int x, int y) {
     if (isInside(x, y)) {
@@ -108,15 +101,27 @@ std::vector<std::pair<int, int>> Rules::collectWinningLine(int x, int y, int dx,
 Cell Rules::getPendingWinner() const {
     return pendingWinner;
 }
+
+bool Rules::hasPendingWin() const {
+    return pendingWin;
+}
  
 bool Rules::checkVulnerableDirection(int x, int y, int dx, int dy, Cell player) const {
+    // No pair in this direction: most calls stop here.
+    if (getCell(x + dx, y + dy) != player)
+        return false;
+
     Cell opponent = (player == BLACK) ? WHITE : BLACK;
-    Cell pairPartner = getCell(x + dx, y + dy);
-    Cell flankA = getCell(x - dx, y - dy);
-    Cell flankB = getCell(x + 2*dx, y + 2*dy);
-    if (pairPartner == player && ((flankA == opponent && flankB == EMPTY) || (flankA == EMPTY && flankB == opponent)))
-        return true;
-    return false;
+    int ax = x - dx, ay = y - dy;
+    int bx = x + 2 * dx, by = y + 2 * dy;
+    Cell flankA = getCell(ax, ay);
+    Cell flankB = getCell(bx, by);
+
+    // the empty flank must be on the board, or the opponent can't play there
+    bool aEmpty = isInside(ax, ay) && flankA == EMPTY;
+    bool bEmpty = isInside(bx, by) && flankB == EMPTY;
+
+    return (flankA == opponent && bEmpty) || (aEmpty && flankB == opponent);
 }
  
 bool Rules::isVulnerableToCapture(int x, int y, Cell player) const {
@@ -173,9 +178,40 @@ bool Rules::checkWin(int x, int y, Cell player) {
     }
     return false;
 }
- 
-bool Rules::wouldCapture(int x, int y, Cell player) const {
+
+// Same test as checkWin, but it only reads the board: no pendingWin change (used by the search).
+bool Rules::hasUnbreakableFive(int x, int y, Cell player) const {
+    std::pair<int, int> directions[4] = {{0, 1}, {1, 0}, {1, 1}, {1, -1}};
+    for (int i = 0; i < 4; i++) {
+        int counter1 = countDirection(x, y, directions[i].first, directions[i].second, player);
+        int counter2 = countDirection(x, y, -directions[i].first, -directions[i].second, player);
+        if (1 + counter1 + counter2 < 5)
+            continue;
+
+        int takeForward = std::min(counter1, 4);
+        int takeBackward = 4 - takeForward;
+        auto line = collectWinningLine(x, y, directions[i].first, directions[i].second, player, takeForward);
+        auto back = collectWinningLine(x, y, -directions[i].first, -directions[i].second, player, takeBackward);
+        line.insert(line.end(), back.begin(), back.end());
+        line.push_back({x, y});
+
+        bool breakable = false;
+        for (const auto& item : line) {
+            if (isVulnerableToCapture(item.first, item.second, player)) {
+                breakable = true;
+                break;
+            }
+        }
+        if (!breakable)
+            return true;
+    }
+    return false;
+}
+
+// How many pairs would 'player' capture by playing on the empty cell (x, y). Read only.
+int Rules::capturePairsAt(int x, int y, Cell player) const {
     Cell opponent = (player == BLACK) ? WHITE : BLACK;
+    int count = 0;
     for (int dy = -1; dy <= 1; dy++) {
         for (int dx = -1; dx <= 1; dx++) {
             if (dx == 0 && dy == 0)
@@ -183,10 +219,14 @@ bool Rules::wouldCapture(int x, int y, Cell player) const {
             if (getCell(x + dx, y + dy) == opponent &&
                 getCell(x + 2 * dx, y + 2 * dy) == opponent &&
                 getCell(x + 3 * dx, y + 3 * dy) == player)
-                return true;
+                count++;
         }
     }
-    return false;
+    return count;
+}
+
+bool Rules::wouldCapture(int x, int y, Cell player) const {
+    return capturePairsAt(x, y, player) > 0;
 }
 
 void Rules::capture(int x, int y, int dx, int dy, Cell player,
@@ -202,8 +242,6 @@ void Rules::capture(int x, int y, int dx, int dy, Cell player,
             int firstY = y - dy;
             grid[firstX][firstY] = EMPTY;
             grid[x][y] = EMPTY;
-            lastCaptured.push_back({x - dx, y - dy});
-            lastCaptured.push_back({x, y});
  
             auto it = std::find(placedStones.begin(), placedStones.end(),
                                 std::make_pair(firstX, firstY));
@@ -244,38 +282,40 @@ bool Rules::checkCapture(int x, int y, Cell player,
     return false;
 }
  
-std::vector<std::string> Rules::buildStrip(int x, int y, int dx, int dy, Cell player) const {
-    std::vector<std::string> strip(9);
-    int i = 0;
+void Rules::buildStrip(int x, int y, int dx, int dy, Cell player, char strip[9]) const {
     for (int k = -4; k <= 4; k++) {
         int cx = x + k * dx;
         int cy = y + k * dy;
-        if (k == 0) {
-            strip[i] = "X"; // Virtual stone placement
-        } else if (isInside(cx, cy) && getCell(cx, cy) == player) {
-            strip[i] = "X";
-        } else if (isInside(cx, cy) && getCell(cx, cy) == EMPTY) {
-            strip[i] = "E";
-        } else {
-            strip[i] = "B";
+        char c;
+        if (k == 0)
+            c = 'X';                       // virtual stone placement
+        else if (!isInside(cx, cy))
+            c = 'B';
+        else {
+            Cell v = grid[cx][cy];
+            c = (v == player) ? 'X' : (v == EMPTY ? 'E' : 'B');
         }
-        i++;
+        strip[k + 4] = c;
     }
-    return strip;
 }
  
-bool Rules::stripHasFreeThree(std::vector<std::string> strip) const {
-    std::vector<std::vector<std::string>> templates = {
-        {"E", "X", "X", "X", "E"},
-        {"E", "X", "X", "E", "X", "E"},
-        {"E", "X", "E", "X", "X", "E"}
+bool Rules::stripHasFreeThree(const char strip[9]) const {
+    struct Pattern { const char* p; int len; };
+    static const Pattern patterns[3] = {
+        {"EXXXE", 5},
+        {"EXXEXE", 6},
+        {"EXEXXE", 6}
     };
-    for (const auto& item : templates) {
-        int patternSize = item.size();
-        int stripSize = static_cast<int>(strip.size());
-        for (int i = 0; i <= stripSize - patternSize; ++i) {
-            bool matches = std::equal(item.begin(), item.end(), strip.begin() + i);
-            if (matches && item[4 - i] == "X")
+    for (const auto& pat : patterns) {
+        for (int i = 0; i <= 9 - pat.len; ++i) {
+            bool matches = true;
+            for (int j = 0; j < pat.len; ++j) {
+                if (pat.p[j] != strip[i + j]) {
+                    matches = false;
+                    break;
+                }
+            }
+            if (matches && pat.p[4 - i] == 'X')
                 return true;
         }
     }
@@ -283,14 +323,26 @@ bool Rules::stripHasFreeThree(std::vector<std::string> strip) const {
 }
  
 bool Rules::isDoubleThree(int x, int y, Cell player) const {
-    std::pair<int, int> directions[4] = {{0, 1}, {1, 0}, {1, 1}, {1, -1}};
+    static const int dirs[4][2] = {{0, 1}, {1, 0}, {1, 1}, {1, -1}};
     int counter = 0;
     for (int i = 0; i < 4; i++) {
-        auto strip = buildStrip(x, y, directions[i].first, directions[i].second, player);
-        if (stripHasFreeThree(strip))
+        char strip[9];
+        buildStrip(x, y, dirs[i][0], dirs[i][1], player, strip);
+
+        int stones = 0;                    // a three needs at least 3 'X' (virtual stone included)
+        for (int k = 0; k < 9; k++)
+            if (strip[k] == 'X')
+                stones++;
+        if (stones < 3)
+            continue;
+
+        if (stripHasFreeThree(strip)) {
             counter++;
+            if (counter >= 2)
+                return true;
+        }
     }
-    return (counter >= 2);
+    return false;
 }
  
 int Rules::getMaxAlignment(int x, int y, Cell player) const {
@@ -306,6 +358,7 @@ int Rules::getMaxAlignment(int x, int y, Cell player) const {
 }
  
 int Rules::getFreedom(int x, int y, int dx, int dy, int forwardCount, int backwardCount, Cell player, int length) const {
+    (void)player;
     if (length >= 5) {
         return 100000;
     }
@@ -315,8 +368,8 @@ int Rules::getFreedom(int x, int y, int dx, int dy, int forwardCount, int backwa
     int backX = x - dx * (backwardCount + 1);
     int backY = y - dy * (backwardCount + 1);
  
-    bool forwardOpen = (getCell(endX, endY) == EMPTY);
-    bool backwardOpen = (getCell(backX, backY) == EMPTY);
+    bool forwardOpen = isInside(endX, endY) && getCell(endX, endY) == EMPTY;
+    bool backwardOpen = isInside(backX, backY) && getCell(backX, backY) == EMPTY;
  
     if (forwardOpen && backwardOpen) {
         if (length == 4)
@@ -337,32 +390,39 @@ int Rules::getFreedom(int x, int y, int dx, int dy, int forwardCount, int backwa
     return 10; 
 }
  
-bool Rules::hasSpaceForFive(int x, int y, int dx, int dy, Cell player, int length) const{
-	int forwardSpace = 0;
-	int backwardSpace = 0;
-	int cx = x + dx, cy = y + dy;
-	while (isInside(cx, cy) && (getCell(cx, cy) == player || getCell(cx, cy) == EMPTY)) {
-		forwardSpace++;
-		cx += dx;
-		cy += dy;
-	}
-	cx = x - dx, cy = y - dy;
-	while (isInside(cx, cy) && (getCell(cx, cy) == player || getCell(cx, cy) == EMPTY)) {
-		backwardSpace++;
-		cx -= dx;
-		cy -= dy;
-	}
-	int totalSpace = 1 + forwardSpace + backwardSpace;
-	if(totalSpace >= 5)
-		return true;
-	return false;
+bool Rules::hasSpaceForFive(int x, int y, int dx, int dy, Cell player, int length) const {
+    (void)length;
+    int needed = 4; 
+
+    int forwardSpace = 0;
+    int cx = x + dx, cy = y + dy;
+    while (forwardSpace < needed && isInside(cx, cy) &&
+           (getCell(cx, cy) == player || getCell(cx, cy) == EMPTY)) {
+        forwardSpace++;
+        cx += dx;
+        cy += dy;
+    }
+
+    if (forwardSpace >= needed)
+        return true;
+
+    int remaining = needed - forwardSpace;
+    int backwardSpace = 0;
+    cx = x - dx; cy = y - dy;
+    while (backwardSpace < remaining && isInside(cx, cy) &&
+           (getCell(cx, cy) == player || getCell(cx, cy) == EMPTY)) {
+        backwardSpace++;
+        cx -= dx;
+        cy -= dy;
+    }
+
+    return (forwardSpace + backwardSpace) >= needed;
 }
 
 MoveResult Rules::applyMove(int x, int y) {
     Cell mover = currentPlayer;
     int capturesBefore = getCaptureStones(mover);
 
-    lastCaptured.clear();
     if (!placeStone(x, y))
         return MOVE_OCCUPIED;
 
@@ -421,18 +481,4 @@ void Rules::undoMove(const MoveRecord& rec) {
     pendingWinner = rec.prevPendingWinner;
     lastX = rec.prevLastX;
     lastY = rec.prevLastY;
-}
-
-void Rules::reset() {
-    currentPlayer = BLACK;
-    lastX = -1;
-    lastY = -1;
-    capturedStonesP1 = 0;
-    capturedStonesP2 = 0;
-    pendingWin = false;
-    pendingWinner = EMPTY;
-    placedStones.clear();
-    for (int i = 0; i < size; i++)
-        for (int j = 0; j < size; j++)
-            grid[i][j] = EMPTY;
 }

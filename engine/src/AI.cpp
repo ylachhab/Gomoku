@@ -2,15 +2,112 @@
 #include <algorithm>
 #include <chrono>
 
- 
-std::vector<std::pair<int,int>> AI::generateCandidates() const {
+static const int WIN_SCORE = 100000000;
+static const int SEARCH_RADIUS = 1;   // radius used inside the search (the root uses 2)
+
+// Extra ranking points for capture moves (mine) and for cells that stop an opponent capture.
+static int captureBonus(const Rules& rules, int x, int y, Cell player) {
+    Cell opponent = (player == BLACK) ? WHITE : BLACK;
+    int bonus = 0;
+
+    int mine = rules.capturePairsAt(x, y, player);
+    if (mine > 0) {
+        bonus += mine * 3000;
+        if (rules.getCaptureStones(player) + 2 * mine >= 10)
+            bonus += 1000000;            // this capture wins the game
+    }
+    int theirs = rules.capturePairsAt(x, y, opponent);
+    if (theirs > 0) {
+        bonus += theirs * 1500;
+        if (rules.getCaptureStones(opponent) + 2 * theirs >= 10)
+            bonus += 900000;             // blocks the capture that would make them win
+    }
+    return bonus;
+}
+
+// Call it after the move was played: did this move win the game?
+static bool isWinningMove(const Rules& rules, int x, int y, Cell player) {
+    return rules.getCaptureStones(player) >= 10 || rules.hasUnbreakableFive(x, y, player);
+}
+
+static std::vector<Move> rankCandidates(const AI& ai, const Rules& rules,
+                                        const std::vector<std::pair<int,int>>& cells,
+                                        Cell player, size_t topN) {
+    Cell opponent = (player == BLACK) ? WHITE : BLACK;
+    std::vector<Move> scored;
+    scored.reserve(cells.size());
+
+    for (const auto& c : cells) {
+        int line = rules.getMaxAlignment(c.first, c.second, player);
+        int oppLine = rules.getMaxAlignment(c.first, c.second, opponent);
+        int score = ai.getLineWeight(line) + ai.getLineWeight(oppLine)
+                    + captureBonus(rules, c.first, c.second, player);
+        scored.push_back({c.first, c.second, score});
+    }
+    std::stable_sort(scored.begin(), scored.end(), [](const Move& a, const Move& b) {
+        return a.score > b.score;
+    });
+
+    // The double-three test is slow, so only the best cells get tested, until we have topN legal moves.
+    std::vector<Move> result;
+    for (const auto& m : scored) {
+        if (result.size() >= topN)
+            break;
+        if (!rules.wouldCapture(m.x, m.y, player) &&
+            rules.isDoubleThree(m.x, m.y, player))
+            continue;                    // illegal double-three
+        result.push_back(m);
+    }
+    return result;
+}
+
+
+// The opponent can complete a five on his next move. The only sensible moves are:
+// complete my own five, block his cell, or capture.
+static bool forcedMoves(const Rules& rules,
+                        const std::vector<std::pair<int,int>>& cells,
+                        Cell player, std::vector<Move>& out)
+{
+    Cell opponent = (player == BLACK) ? WHITE : BLACK;
+
+    std::vector<std::pair<int,int>> theirs;
+    for (const auto& c : cells)
+        if (rules.getMaxAlignment(c.first, c.second, opponent) >= 5)
+            theirs.push_back(c);
+    if (theirs.empty())
+        return false;                                  // no threat: normal ranking
+
+    bool added[19][19] = {};
+    auto add = [&](int x, int y) {
+        if (added[x][y])
+            return;
+        if (!rules.wouldCapture(x, y, player) && rules.isDoubleThree(x, y, player))
+            return;                                    // illegal double-three
+        added[x][y] = true;
+        out.push_back({x, y, 0});
+    };
+
+    for (const auto& c : cells)                        // 1. my own five
+        if (rules.getMaxAlignment(c.first, c.second, player) >= 5)
+            add(c.first, c.second);
+    for (const auto& c : theirs)                       // 2. block his cell
+        add(c.first, c.second);
+    for (const auto& c : cells)                        // 3. captures
+        if (rules.capturePairsAt(c.first, c.second, player) > 0)
+            add(c.first, c.second);
+
+    return !out.empty();
+}
+
+std::vector<std::pair<int,int>> AI::generateCandidates(int radius) const {
     std::vector<std::pair<int,int>> candidates;
     candidates.reserve(128);
     bool seen[19][19] = {};
 
+
     for (const auto& s : rules.getPlacedStones()) {
-        for (int dy = -2; dy <= 2; dy++) {
-            for (int dx = -2; dx <= 2; dx++) {
+        for (int dy = -radius; dy <= radius; dy++) {
+            for (int dx = -radius; dx <= radius; dx++) {
                 int nx = s.first + dx;
                 int ny = s.second + dy;
                 if (rules.isInside(nx, ny) && rules.isEmpty(nx, ny) && !seen[nx][ny]) {
@@ -23,8 +120,6 @@ std::vector<std::pair<int,int>> AI::generateCandidates() const {
     return candidates;
 }
 
-
-
 int AI::getLineWeight(int length) const {
     if (length >= 5) return 1000000;
     if (length == 4) return 10000;
@@ -33,33 +128,14 @@ int AI::getLineWeight(int length) const {
     return 1;
 }
 
-std::vector<Move> AI::selectCandidatesFast(Cell player, size_t TopN) const {
-    std::vector<std::pair<int,int>> candidates = generateCandidates();
-    std::vector<Move> scoredList;
-    Cell opponent = (player == BLACK) ? WHITE : BLACK;
-
-    for (const auto& element : candidates) {
-        int line = rules.getMaxAlignment(element.first, element.second, player);
-        int oppLine = rules.getMaxAlignment(element.first, element.second, opponent);
-        int score = getLineWeight(line) + getLineWeight(oppLine);
-        scoredList.push_back({element.first, element.second, score});
-    }
-    std::stable_sort(scoredList.begin(), scoredList.end(), [](const Move& a, const Move& b) {
-        return a.score > b.score;
-    });
-
-    std::vector<Move> result;
-    for (const auto& m : scoredList) {
-        if (result.size() >= TopN)
-            break;
-        if (!rules.wouldCapture(m.x, m.y, player) &&
-            rules.isDoubleThree(m.x, m.y, player))
-            continue;
-        result.push_back(m);
-    }
-    return result;
+std::vector<Move> AI::selectCandidates(Cell player, size_t TopN) const {
+    return rankCandidates(*this, rules, generateCandidates(2), player, TopN);
 }
- 
+
+std::vector<Move> AI::selectCandidatesFast(Cell player, size_t TopN) const {
+    return rankCandidates(*this, rules, generateCandidates(SEARCH_RADIUS), player, TopN);
+}
+
 int AI::Heuristic() const {
     int score = 0;
     std::pair<int, int> directions[4] = {{0, 1}, {1, 0}, {1, 1}, {1, -1}};
@@ -110,8 +186,6 @@ int AI::Heuristic() const {
 
     return score;
 }
- 
-
 
 int AI::minimax(int depth, int alpha, int beta, bool isMaximizing) const {
     if (timeUp)
@@ -123,17 +197,30 @@ int AI::minimax(int depth, int alpha, int beta, bool isMaximizing) const {
     }
     if (depth == 0)
         return Heuristic();
+
     Cell player = isMaximizing ? aiColor : (aiColor == BLACK ? WHITE : BLACK);
     size_t nodeTopN;
     if (depth <= 2)      nodeTopN = 4;
     else if (depth <= 5) nodeTopN = 6;
     else                 nodeTopN = 10;
-    std::vector<Move> candidates = selectCandidatesFast(player, nodeTopN);
+
+    std::vector<std::pair<int,int>> cells = generateCandidates(SEARCH_RADIUS);
+    std::vector<Move> candidates;
+    if (!forcedMoves(rules, cells, player, candidates))
+        candidates = rankCandidates(*this, rules, cells, player, nodeTopN);
+    if (candidates.empty())
+        return Heuristic();
+
     int value = isMaximizing ? -INF : INF;
     for (const auto& element : candidates) {
         MoveRecord res = rules.playMove(element.x, element.y);
-        int score = minimax(depth - 1, alpha, beta, !isMaximizing);
+        int score;
+        if (isWinningMove(rules, element.x, element.y, player))
+            score = isMaximizing ? (WIN_SCORE + depth) : -(WIN_SCORE + depth);   // faster win = better
+        else
+            score = minimax(depth - 1, alpha, beta, !isMaximizing);
         rules.undoMove(res);
+
         if (timeUp)
             return 0;
         if (isMaximizing) {
@@ -157,20 +244,42 @@ std::pair<int, int> AI::findBestAIMove() {
     timeUp = false;
     nodeCounter = 0;
 
-    auto candidates = selectCandidatesFast(aiColor, 10);
+    Cell opponent = (aiColor == BLACK) ? WHITE : BLACK;
+    std::vector<Move> candidates;
+
+    // The opponent has a five that only a capture can break: look at capturing moves only.
+    if (rules.hasPendingWin() && rules.getPendingWinner() == opponent) {
+        for (const auto& c : generateCandidates(2))
+            if (rules.capturePairsAt(c.first, c.second, aiColor) > 0)
+                candidates.push_back({c.first, c.second, 0});
+    }
+    if (candidates.empty()) {
+    std::vector<std::pair<int,int>> cells = generateCandidates(2);
+    if (!forcedMoves(rules, cells, aiColor, candidates))
+        candidates = rankCandidates(*this, rules, cells, aiColor, 10);
+    }
     if (candidates.empty())
         return {-1, -1};
 
-    int reachedDepth = 0;
+    // A move that wins right now needs no search.
+    for (const auto& m : candidates) {
+        MoveRecord res = rules.playMove(m.x, m.y);
+        bool win = isWinningMove(rules, m.x, m.y, aiColor);
+        rules.undoMove(res);
+        if (win)
+            return {m.x, m.y};
+    }
+
     std::pair<int, int> bestMoveOverall = {candidates[0].x, candidates[0].y};
+    int reachedDepth = 0;
 
     for (int depth = 1; depth <= 10; depth++) {
         int bestScore = -INF;
-        std::pair<int, int> bestMoveThisDepth = {candidates[0].x, candidates[0].y};
+        size_t bestIndex = 0;
         int alpha = -INF, beta = INF;
 
-        for (const auto &m : candidates) {
-            MoveRecord res = rules.playMove(m.x, m.y);
+        for (size_t i = 0; i < candidates.size(); i++) {
+            MoveRecord res = rules.playMove(candidates[i].x, candidates[i].y);
             int score = minimax(depth - 1, alpha, beta, false);
             rules.undoMove(res);
 
@@ -178,19 +287,22 @@ std::pair<int, int> AI::findBestAIMove() {
                 break;
             if (score > bestScore) {
                 bestScore = score;
-                bestMoveThisDepth = {m.x, m.y};
+                bestIndex = i;
             }
             if (score > alpha)
                 alpha = score;
         }
 
         if (timeUp)
-            break;
-        bestMoveOverall = bestMoveThisDepth;
+            break;   // unfinished depth: keep the last complete result
+        bestMoveOverall = {candidates[bestIndex].x, candidates[bestIndex].y};
         reachedDepth = depth;
-        std::cout << "depth " << reachedDepth << ", nodes " << nodeCounter << std::endl;
 
+        // best move first at the next depth: alpha-beta cuts more
+        std::rotate(candidates.begin(), candidates.begin() + bestIndex,
+                    candidates.begin() + bestIndex + 1);
     }
 
+    std::cout << "depth " << reachedDepth << ", nodes " << nodeCounter << std::endl;
     return bestMoveOverall;
 }

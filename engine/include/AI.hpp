@@ -24,12 +24,12 @@ class AI {
     mutable unsigned int nodeCounter = 0;
   public:
     AI(Rules& r, Cell color) : rules(r), aiColor(color){};
-    std::vector<std::pair<int,int>> generateCandidates() const;
-    std::vector<Move> selectCandidates(Cell player, size_t nodeTopN) const;
-    std::vector<Move> selectCandidatesFast(Cell player, size_t TopN) const;
+    std::vector<std::pair<int,int>> generateCandidates(int radius) const;
     int getLineWeight(int length) const;
-    int minimax(int depth, int alpha, int beta, bool isMaximizing) const;
+    std::vector<Move> selectCandidates(Cell player, size_t TopN) const;
+    std::vector<Move> selectCandidatesFast(Cell player, size_t TopN) const;
     int Heuristic() const;
+    int minimax(int depth, int alpha, int beta, bool isMaximizing) const;
     std::pair<int, int> findBestAIMove();
 };
 
