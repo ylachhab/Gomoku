@@ -2,3 +2,8 @@ obj/
 Gomoku
 engine_server
 node_modules/
+
+// Ignore database files
+backend/*.db
+backend/*.db-shm
+backend/*.db-wal

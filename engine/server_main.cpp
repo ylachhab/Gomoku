@@ -157,7 +157,8 @@ int main()
                 if (result == MOVE_WIN_ALIGNMENT_CONFERM)
                     winner = board.getPendingWinner();
                 else if (result == MOVE_WIN_ALIGNMENT || result == MOVE_WIN_CAPTURE)
-                    winner = mover;if (winner != EMPTY)
+                    winner = mover;
+                if (winner != EMPTY)
                     gameOver = true;
 
                 std::cout << "{"
@@ -171,8 +172,10 @@ int main()
                           << extraJson(board)
                           << "}" << std::endl;
             }
-            else if (command == "HINT") {
-                if (gameOver) {
+            else if (command == "HINT")
+            {
+                if (gameOver)
+                {
                     sendError("GAME_OVER", "The game is over, start a new one");
                     continue;
                 }
@@ -188,15 +191,15 @@ int main()
                 auto start = std::chrono::steady_clock::now();
                 std::pair<int, int> move = ai.findBestAIMove();
                 auto end = std::chrono::steady_clock::now();
-                ai.setColor(aiColor);   // restore the AI's real color
+                ai.setColor(aiColor); // restore the AI's real color
                 double ms = std::chrono::duration<double, std::milli>(end - start).count();
- 
+
                 if (!board.isInside(move.first, move.second))
                 {
                     sendError("INVALID", "No move found");
                     continue;
                 }
- 
+
                 std::cout << "{"
                           << "\"type\":\"suggest\","
                           << "\"x\":" << move.first << ","
@@ -204,13 +207,12 @@ int main()
                           << "\"player\":\"" << colorToString(turn) << "\","
                           << "\"timeMs\":" << ms
                           << "}" << std::endl;
-                
             }
             else if (command == "NEW_GAME")
             {
                 std::string mode, color;
                 iss >> mode >> color;
- 
+
                 if (mode != "pvai" && mode != "pvp")
                 {
                     sendError("INVALID", "Mode must be pvai or pvp");
@@ -221,17 +223,17 @@ int main()
                     sendError("INVALID", "Color must be black or white");
                     continue;
                 }
- 
+
                 pvai = (mode == "pvai");
                 humanColor = (color == "black") ? BLACK : WHITE;
                 aiColor = (humanColor == BLACK) ? WHITE : BLACK;
                 ai.setColor(aiColor);
 
                 board.reset();
-                gameOver = false; 
+                gameOver = false;
                 std::cout << "{\"type\":\"new_game\",\"ok\":true}" << std::endl;
             }
-            
+
             else
             {
                 std::cerr << "Unknown command: " << command << std::endl;
