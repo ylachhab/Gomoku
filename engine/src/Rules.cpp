@@ -1,6 +1,32 @@
 #include "../include/Rules.hpp"
 #include <algorithm>
 #include <cstdio>
+#include <random>
+
+
+namespace {
+struct ZobristTable {
+    uint64_t stone[19][19][3];   // [x][y][color]
+    uint64_t cap[3][16];         // [color][captured stones]
+    uint64_t side;               // set when White is to play
+
+    ZobristTable() {
+        std::mt19937_64 rng(0x9E3779B97F4A7C15ULL);   // fixed seed: same numbers every run
+        for (int x = 0; x < 19; x++)
+            for (int y = 0; y < 19; y++)
+                for (int c = 0; c < 3; c++)
+                    stone[x][y][c] = rng();
+        for (int c = 0; c < 3; c++)
+            for (int n = 0; n < 16; n++)
+                cap[c][n] = rng();
+        side = rng();
+    }
+};
+const ZobristTable zob;
+
+int capIdx(int n) { return n > 15 ? 15 : n; }
+}
+
  
 Rules::Rules() {
     currentPlayer = BLACK;
@@ -15,7 +41,9 @@ Rules::Rules() {
             grid[i][j] = EMPTY;
         }
     }
+    recomputeHash();
 }
+
  
 Rules::~Rules() {}
  
@@ -141,6 +169,7 @@ bool Rules::checkWin(int x, int y, Cell player) {
         return true;
     }
     std::pair<int, int> directions[4] = {{0, 1}, {1, 0}, {1, 1}, {1, -1}};
+    Cell opponent = (player == BLACK) ? WHITE : BLACK;
     bool hasBreakableFive = false;
     for (int i = 0; i < 4; i++) {
         int counter1 = countDirection(x, y, directions[i].first, directions[i].second, player);
@@ -155,7 +184,7 @@ bool Rules::checkWin(int x, int y, Cell player) {
             winningLine.insert(winningLine.end(), oposetDirec.begin(), oposetDirec.end());
             winningLine.push_back({x, y});
  
-            bool breakable = false;
+            bool breakable = (getCaptureStones(opponent) >= 8) && hasVulnerablePair(player);
             for (const auto& item : winningLine) {
                 if (isVulnerableToCapture(item.first, item.second, player)) {
                     breakable = true;
@@ -182,6 +211,7 @@ bool Rules::checkWin(int x, int y, Cell player) {
 // Same test as checkWin, but it only reads the board: no pendingWin change (used by the search).
 bool Rules::hasUnbreakableFive(int x, int y, Cell player) const {
     std::pair<int, int> directions[4] = {{0, 1}, {1, 0}, {1, 1}, {1, -1}};
+    Cell opponent = (player == BLACK) ? WHITE : BLACK;
     for (int i = 0; i < 4; i++) {
         int counter1 = countDirection(x, y, directions[i].first, directions[i].second, player);
         int counter2 = countDirection(x, y, -directions[i].first, -directions[i].second, player);
@@ -195,7 +225,7 @@ bool Rules::hasUnbreakableFive(int x, int y, Cell player) const {
         line.insert(line.end(), back.begin(), back.end());
         line.push_back({x, y});
 
-        bool breakable = false;
+        bool breakable = (getCaptureStones(opponent) >= 8) && hasVulnerablePair(player);
         for (const auto& item : line) {
             if (isVulnerableToCapture(item.first, item.second, player)) {
                 breakable = true;
@@ -229,6 +259,24 @@ bool Rules::wouldCapture(int x, int y, Cell player) const {
     return capturePairsAt(x, y, player) > 0;
 }
 
+// Is there a line of 5 or more stones of this player anywhere on the board?
+bool Rules::hasFiveOnBoard(Cell player) const {
+    static const int dirs[4][2] = {{0, 1}, {1, 0}, {1, 1}, {1, -1}};
+    for (const auto& s : placedStones) {
+        if (grid[s.first][s.second] != player)
+            continue;
+        for (int i = 0; i < 4; i++) {
+            int px = s.first - dirs[i][0];
+            int py = s.second - dirs[i][1];
+            if (isInside(px, py) && grid[px][py] == player)
+                continue;                  // not the start of the line: it is counted from its start
+            if (1 + countDirection(s.first, s.second, dirs[i][0], dirs[i][1], player) >= 5)
+                return true;
+        }
+    }
+    return false;
+}
+
 void Rules::capture(int x, int y, int dx, int dy, Cell player,
                     std::vector<std::pair<int, int>>* captured) {
     Cell opponent = (player == BLACK) ? WHITE : BLACK;
@@ -260,10 +308,10 @@ void Rules::capture(int x, int y, int dx, int dy, Cell player,
                 capturedStonesP1 += 2;
             else
                 capturedStonesP2 += 2;
-            if (pendingWin && pendingWinner == opponent) {
-                pendingWin = false;
-                pendingWinner = EMPTY;
-            }
+            // if (pendingWin && pendingWinner == opponent) {
+            //     pendingWin = false;
+            //     pendingWinner = EMPTY;
+            // }
         }
     }
 }
@@ -301,13 +349,17 @@ void Rules::buildStrip(int x, int y, int dx, int dy, Cell player, char strip[9])
  
 bool Rules::stripHasFreeThree(const char strip[9]) const {
     struct Pattern { const char* p; int len; };
-    static const Pattern patterns[3] = {
-        {"EXXXE", 5},
-        {"EXXEXE", 6},
-        {"EXEXXE", 6}
+    static const Pattern patterns[4] = {
+        {"EEXXXE", 6},     // three, with room on the left for an open four
+        {"EXXXEE", 6},     // three, with room on the right for an open four
+        {"EXXEXE", 6},     // broken three
+        {"EXEXXE", 6}      // broken three
     };
     for (const auto& pat : patterns) {
         for (int i = 0; i <= 9 - pat.len; ++i) {
+            int center = 4 - i;                    // where the placed stone falls inside the pattern
+            if (center < 0 || center >= pat.len)
+                continue;
             bool matches = true;
             for (int j = 0; j < pat.len; ++j) {
                 if (pat.p[j] != strip[i + j]) {
@@ -315,13 +367,12 @@ bool Rules::stripHasFreeThree(const char strip[9]) const {
                     break;
                 }
             }
-            if (matches && pat.p[4 - i] == 'X')
+            if (matches && pat.p[center] == 'X')
                 return true;
         }
     }
     return false;
 }
- 
 bool Rules::isDoubleThree(int x, int y, Cell player) const {
     static const int dirs[4][2] = {{0, 1}, {1, 0}, {1, 1}, {1, -1}};
     int counter = 0;
@@ -418,10 +469,12 @@ bool Rules::hasSpaceForFive(int x, int y, int dx, int dy, Cell player, int lengt
 
     return (forwardSpace + backwardSpace) >= needed;
 }
-
 MoveResult Rules::applyMove(int x, int y) {
     Cell mover = currentPlayer;
+    Cell opponent = (mover == BLACK) ? WHITE : BLACK;
     int capturesBefore = getCaptureStones(mover);
+    int prevLastX = lastX;
+    int prevLastY = lastY;
 
     if (!placeStone(x, y))
         return MOVE_OCCUPIED;
@@ -431,19 +484,24 @@ MoveResult Rules::applyMove(int x, int y) {
 
     if (isDoubleThree(x, y, mover) && !captured) {
         undoStone(x, y);
+        lastX = prevLastX;      // the refused stone must not count as the last move
+        lastY = prevLastY;
         return MOVE_DOUBLE_THREE;
     }
 
-    Cell opponent = (mover == BLACK) ? WHITE : BLACK;
+    if (captureWin)                                   // 10 captured stones end the game at once
+        return MOVE_WIN_CAPTURE;
+
+    // The opponent has a pending five: was it broken by this move?
     if (pendingWin && pendingWinner == opponent) {
         pendingWin = false;
-        return MOVE_WIN_ALIGNMENT_CONFERM;
+        if (hasFiveOnBoard(opponent))
+            return MOVE_WIN_ALIGNMENT_CONFERM;        // pendingWinner stays: the GUI reads it
+        pendingWinner = EMPTY;                        // the five is gone: the game goes on
     }
 
     if (checkWin(x, y, mover))
         return MOVE_WIN_ALIGNMENT;
-    if (captureWin)
-        return MOVE_WIN_CAPTURE;
     return MOVE_OK;
 }
 
@@ -455,10 +513,21 @@ MoveRecord Rules::playMove(int x, int y) {
     rec.prevPendingWinner = pendingWinner;
     rec.prevLastX = lastX;
     rec.prevLastY = lastY;
+    rec.prevHash = hash;
 
     Cell mover = currentPlayer;
+    Cell opponent = (mover == BLACK) ? WHITE : BLACK;
+    int capsBefore = getCaptureStones(mover);
+
     placeStone(x, y);
     checkCapture(x, y, mover, &rec.captured);
+
+    hash ^= zob.stone[x][y][mover];                       // the new stone
+    for (const auto& s : rec.captured)
+        hash ^= zob.stone[s.first][s.second][opponent];   // removed stones
+    hash ^= zob.cap[mover][capIdx(capsBefore)]
+          ^ zob.cap[mover][capIdx(getCaptureStones(mover))];
+    hash ^= zob.side;                               // other player to move
     return rec;
 }
 
@@ -481,4 +550,29 @@ void Rules::undoMove(const MoveRecord& rec) {
     pendingWinner = rec.prevPendingWinner;
     lastX = rec.prevLastX;
     lastY = rec.prevLastY;
+    hash = rec.prevHash;
+}
+
+uint64_t Rules::getHash() const { return hash; }
+
+// Builds the hash from scratch. Used once per AI move, and to check the incremental update.
+void Rules::recomputeHash() {
+    hash = 0;
+    for (int x = 0; x < size; x++)
+        for (int y = 0; y < size; y++)
+            if (grid[x][y] != EMPTY)
+                hash ^= zob.stone[x][y][grid[x][y]];
+    hash ^= zob.cap[BLACK][capIdx(capturedStonesP1)];
+    hash ^= zob.cap[WHITE][capIdx(capturedStonesP2)];
+    if (currentPlayer == WHITE)
+        hash ^= zob.side;
+}
+
+// Does this player have at least one pair that the opponent can capture right now?
+bool Rules::hasVulnerablePair(Cell player) const {
+    for (const auto& s : placedStones)
+        if (grid[s.first][s.second] == player &&
+            isVulnerableToCapture(s.first, s.second, player))
+            return true;
+    return false;
 }

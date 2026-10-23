@@ -1,6 +1,6 @@
 CXX = g++
-CXXFLAGS = -std=c++17 -Wall -Iengine
-SFML_LIBS = -lsfml-graphics -lsfml-window -lsfml-system
+CXXFLAGS = -std=c++17 -Wall -Wextra -Werror  -Iengine -O3 -march=native
+SFML_LIBS = -lsfml-graphics -lsfml-window -lsfml-system 
 
 all: gui_main gui_main_ai
 

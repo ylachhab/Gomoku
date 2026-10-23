@@ -4,6 +4,7 @@
 # include <iostream>
 # include <utility>
 #include <vector>
+#include <cstdint>
  
 enum Cell {EMPTY = 0, WHITE = 1, BLACK = 2};
 
@@ -24,6 +25,7 @@ struct MoveRecord {
   Cell prevPendingWinner;
   int prevLastX;
   int prevLastY;
+  uint64_t prevHash;  
 };
 
 class Rules {
@@ -37,6 +39,7 @@ class Rules {
     bool pendingWin;
     Cell pendingWinner;
     std::vector<std::pair<int, int>> placedStones;
+    uint64_t hash;
   public:  
     Rules();
     ~Rules();
@@ -74,6 +77,10 @@ class Rules {
     MoveResult applyMove(int x, int y);
     MoveRecord playMove(int x, int y);
     void undoMove(const MoveRecord& rec);
+    bool hasFiveOnBoard(Cell player) const;
+    uint64_t getHash() const;
+    void recomputeHash();
+    bool hasVulnerablePair(Cell player) const;
 };
  
 #endif
