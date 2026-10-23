@@ -24,6 +24,7 @@ std::vector<std::pair<int,int>> AI::generateCandidates() const {
 }
 
 
+
 int AI::getLineWeight(int length) const {
     if (length >= 5) return 1000000;
     if (length == 4) return 10000;
