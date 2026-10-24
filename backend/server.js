@@ -1,60 +1,140 @@
 const { spawn } = require("child_process");
 const readline = require("readline");
 const WebSocket = require("ws");
-
-// Spawn the C++ engine as a subprocess
-// const engine = spawn('../engine_server');
-
 const path = require("path");
 
-const engine = spawn(path.join(__dirname, "..", "Gomoku"));
-const engineOut = readline.createInterface({ input: engine.stdout });
+const db = require("./db");
+const { tokenMatches } = require("./auth");
+const { recordGame } = require("./games");
 
-engine.stderr.on("data", (data) => {
-  console.error("Engine error:", data.toString());
-});
+const PORT = process.env.WS_PORT || 8080;
+const ENGINE_PATH = process.env.GOMOKU_BIN || path.join(__dirname, "..", "Gomoku");
 
-engine.on("error", (error) => {
-  console.error("Failed to start Gomoku:", error.message);
-});
+const wss = new WebSocket.Server({ port: PORT });
+console.log(`WebSocket server listening on ws://localhost:${PORT}`);
 
-engine.on("exit", (code, signal) => {
-  console.log("Gomoku exited:", { code, signal });
-});
+const getUser = db.prepare("SELECT id, username, token_hash FROM users WHERE id = ?");
 
-// WebSocket server for the browser to connect to
-const wss = new WebSocket.Server({ port: 8080 });
-console.log("WebSocket server listening on ws://localhost:8080");
-
-let currentClient = null;
-let game = { mode: null, humanColor: null };
-
-// true from the moment a command is sent to the engine until its final reply
-// (for a human move in pva, "final" = the AI's answer). While busy, new
-// commands are refused so nothing queues up behind the AI's thinking time.
-let busy = false;
+// Returns { id, username } if userId + token are valid, otherwise null.
+// The same answer for "no such user" and "wrong token".
+function authenticate(userId, token) {
+  if (!Number.isSafeInteger(userId) || userId <= 0 || typeof token !== "string") return null;
+  const row = getUser.get(userId);
+  if (!row || !tokenMatches(token, row.token_hash)) return null;
+  return { id: row.id, username: row.username };
+}
 
 function sendError(ws, message, code) {
+  if (ws.readyState !== WebSocket.OPEN) return;
   const err = { type: "error", message };
   if (code) err.code = code;
   ws.send(JSON.stringify(err));
 }
 
-// Returns true (and tells the client) if the engine is busy.
-function refuseIfBusy(ws) {
-  if (!busy) return false;
-  sendError(ws, "Please wait for the current action to finish", "BUSY");
-  return true;
-}
+// A move the engine accepted (the other results are rejections).
+const ACCEPTED = new Set(["OK", "WIN_ALIGNMENT", "WIN_CAPTURE"]);
 
-function toEngine(command) {
-  busy = true;
-  engine.stdin.write(command + "\n");
-}
+let connectionCount = 0;
 
+// Every browser connection gets its OWN engine process, its own game state and
+// its own busy flag, so two players can never interfere with each other.
 wss.on("connection", (ws) => {
-  console.log("Client connected");
-  currentClient = ws;
+  const id = ++connectionCount;
+  const log = (...args) => console.log(`[#${id}]`, ...args);
+  log("client connected");
+
+  // `recorded: true` at the start = nothing to record until a game begins.
+  let game = {
+    mode: null, humanColor: null, user: null,
+    humanMoves: 0, assisted: false, recorded: true,
+  };
+  let engineAlive = true;
+
+  // true from the moment a command is sent to the engine until its final reply
+  // (for a human move in pvai, "final" = the AI's answer). While busy, new
+  // commands are refused so nothing queues up behind the AI's thinking time.
+  let busy = false;
+
+  const engine = spawn(ENGINE_PATH);
+  const engineOut = readline.createInterface({ input: engine.stdout });
+
+  function engineStopped() {
+    if (!engineAlive) return;
+    engineAlive = false;
+    busy = false;
+    sendError(ws, "The game engine stopped", "ENGINE_DOWN");
+  }
+
+  engine.stderr.on("data", (data) => {
+    console.error(`[#${id}] engine stderr:`, data.toString().trim());
+  });
+  engine.stdin.on("error", () => {
+    // writing to a dead engine (EPIPE) must not crash the server
+  });
+  engine.on("error", (error) => {
+    console.error(`[#${id}] failed to start the engine:`, error.message);
+    engineStopped();
+  });
+  engine.on("exit", (code, signal) => {
+    log("engine exited:", { code, signal });
+    engineStopped();
+  });
+
+  // Returns true (and tells the client why) if a new command cannot be sent now.
+  function refuse() {
+    if (!engineAlive) {
+      sendError(ws, "The game engine stopped", "ENGINE_DOWN");
+      return true;
+    }
+    if (busy) {
+      sendError(ws, "Please wait for the current action to finish", "BUSY");
+      return true;
+    }
+    return false;
+  }
+
+  function toEngine(command) {
+    busy = true;
+    engine.stdin.write(command + "\n");
+  }
+
+  // Counts the human's moves, notes suggestions, and saves the result when the
+  // game ends. Everything comes from the engine's replies: the browser can
+  // never tell us who won.
+  function trackGame(msg) {
+    if (msg.type === "suggest") game.assisted = true;
+    if (msg.type !== "move" || !ACCEPTED.has(msg.result)) return;
+
+    if (msg.player === game.humanColor) game.humanMoves++;
+
+    if (!msg.winner || game.recorded || !game.user || game.mode !== "pvai") return;
+    game.recorded = true; // never record the same game twice
+
+    // The engine counts captured STONES (+2 per capture); we store pairs.
+    const black = Math.floor(msg.capturesBlack / 2);
+    const white = Math.floor(msg.capturesWhite / 2);
+    const humanIsBlack = game.humanColor === "BLACK";
+    const result = msg.winner === game.humanColor ? "win" : "loss";
+
+    try {
+      const score = recordGame({
+        userId: game.user.id,
+        mode: "pvai",
+        humanColor: game.humanColor,
+        result,
+        humanMoves: game.humanMoves,
+        humanCapture: humanIsBlack ? black : white,
+        aiCapture: humanIsBlack ? white : black,
+        assisted: game.assisted,
+      });
+      log(`recorded: ${game.user.username} ${result}, score ${score}`);
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: "game_recorded", result, score, assisted: game.assisted }));
+      }
+    } catch (error) {
+      console.error(`[#${id}] could not record the game:`, error.message);
+    }
+  }
 
   ws.on("message", (message) => {
     let data;
@@ -71,23 +151,18 @@ wss.on("connection", (ws) => {
     }
 
     if (data.type === "move") {
-      console.log("Received move:", data.x, data.y);
       const { x, y } = data;
+      log("move:", x, y);
       if (
-        !Number.isInteger(x) ||
-        !Number.isInteger(y) ||
-        x < 0 ||
-        x > 18 ||
-        y < 0 ||
-        y > 18
+        !Number.isInteger(x) || !Number.isInteger(y) ||
+        x < 0 || x > 18 || y < 0 || y > 18
       ) {
         sendError(ws, "x and y must be integers between 0 and 18");
         return;
       }
-      if (refuseIfBusy(ws)) return;
+      if (refuse()) return;
       toEngine(`MOVE ${x} ${y}`);
     } else if (data.type === "new_game") {
-      // NEW_GAME <mode> <humanColor>
       const mode = data.mode;
       const humanColor = data.humanColor || "black";
       if (mode !== "pvai" && mode !== "pvp") {
@@ -99,51 +174,67 @@ wss.on("connection", (ws) => {
         return;
       }
 
-      if (refuseIfBusy(ws)) return;
+      // No credentials = guest (unranked). Credentials that do not check out
+      // are an error: never silently play unranked.
+      let user = null;
+      if (data.userId !== undefined || data.token !== undefined) {
+        user = authenticate(data.userId, data.token);
+        if (!user) {
+          sendError(ws, "Invalid user ID or token", "AUTH_FAILED");
+          return;
+        }
+      }
 
-      game = { mode, humanColor: humanColor.toUpperCase() };
+      if (refuse()) return; // must come BEFORE changing `game`
+
+      game = {
+        mode, humanColor: humanColor.toUpperCase(), user,
+        humanMoves: 0, assisted: false, recorded: false,
+      };
       toEngine(`NEW_GAME ${mode} ${humanColor}`);
-    }
-    else if (data.type === "hint") {
-      if (refuseIfBusy(ws)) return;
-      toEngine("HINT\n");
-    } 
-    else {
+    } else if (data.type === "hint") {
+      if (refuse()) return;
+      toEngine("HINT");
+    } else {
       sendError(ws, "Unknown message type");
     }
   });
 
-  ws.on("close", () => {
-    console.log("Client disconnected");
-    if (currentClient === ws) currentClient = null;
-  });
-});
+  // Relay every line this connection's engine prints back to this browser
+  engineOut.on("line", (line) => {
+    log("engine said:", line);
+    if (ws.readyState === WebSocket.OPEN) ws.send(line);
 
-// Relay every line the C++ engine prints back to the connected browser
-engineOut.on("line", (line) => {
-  console.log("Engine said:", line);
-  if (currentClient && currentClient.readyState === WebSocket.OPEN) {
-    currentClient.send(line);
-  }
+    try {
+      const msg = JSON.parse(line);
+      trackGame(msg);
 
-  try {
-    const msg = JSON.parse(line);
+      // Human plays WHITE -> the AI (BLACK) must open the game
+      const aiOpens =
+        msg.type === "new_game" && msg.ok &&
+        game.mode === "pvai" && game.humanColor === "WHITE";
 
-    const aiOpens =
-      msg.type === "new_game" && msg.ok &&
-      game.mode === "pvai" && game.humanColor === "WHITE";
- 
-    // Valid, non-winning HUMAN move in pvai -> the AI answers
-    const aiAnswers =
-      msg.type === "move" && msg.result === "OK" && !msg.winner &&
-      game.mode === "pvai" && msg.player === game.humanColor;
- 
-    if (aiOpens || aiAnswers) {
-      engine.stdin.write("AI_MOVE\n");   // stay busy until the AI replies
-    } else {
-      busy = false;                      // this was the final reply
+      // Valid, non-winning HUMAN move in pvai -> the AI answers
+      const aiAnswers =
+        msg.type === "move" && msg.result === "OK" && !msg.winner &&
+        game.mode === "pvai" && msg.player === game.humanColor;
+
+      if (aiOpens || aiAnswers) {
+        engine.stdin.write("AI_MOVE\n"); // stay busy until the AI replies
+      } else {
+        busy = false; // this was the final reply
+      }
+    } catch (e) {
+      // not JSON, ignore
     }
-  } catch (e) {
-    // not JSON, ignore
-  }
+  });
+
+  ws.on("error", (error) => {
+    console.error(`[#${id}] websocket error:`, error.message);
+  });
+
+  ws.on("close", () => {
+    log("client disconnected");
+    engine.kill(); // never leave an orphan engine behind
+  });
 });

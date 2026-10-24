@@ -2,7 +2,7 @@ const Database = require("better-sqlite3");
 const path = require("path");
 
 const db = new Database(
-  path.join(__dirname, "gomoku.db")
+  process.env.GOMOKU_DB || path.join(__dirname, "gomoku.db"),
 );
 
 db.pragma("journal_mode = WAL");

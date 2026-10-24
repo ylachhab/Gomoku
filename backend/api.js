@@ -6,7 +6,7 @@ const loginRouter = require("./routes/login");
 const leaderboardRouter = require("./routes/leaderboard");
 
 const app = express();
-const PORT = 3001;
+const PORT = process.env.PORT || 3001;
 
 // Allow requests from React frontend
 app.use(cors({
