@@ -23,6 +23,30 @@ db.exec(`
   );
 `);
 
+db.exec(`
+  CREATE TABLE IF NOT EXISTS games (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    mode TEXT NOT NULL,                 -- 'pvai' | 'pvp'
+    human_color TEXT NOT NULL,
+    result TEXT NOT NULL,               -- 'win' | 'loss' | 'draw'
+    human_moves INTEGER NOT NULL,
+    human_captures INTEGER NOT NULL,    -- pairs/stones the human captured
+    ai_captures INTEGER NOT NULL,
+    assisted INTEGER NOT NULL DEFAULT 0,  -- 1 if a suggestion was used
+    score INTEGER NOT NULL,
+    finished_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+  CREATE INDEX IF NOT EXISTS idx_games_user ON games(user_id);
+`);
+
+// Migration: databases created before tokens existed have no token_hash column.
+// (CREATE TABLE IF NOT EXISTS does not change an existing table.)
+// const columns = db.prepare("PRAGMA table_info(users)").all().map((c) => c.name);
+// if (!columns.includes("token_hash")) {
+//   db.exec("ALTER TABLE users ADD COLUMN token_hash TEXT");
+// }
+
 // Verify the database structure
 // node -e "const db = require('./db'); console.table(db.prepare('PRAGMA table_info(users)').all());"
 
