@@ -82,10 +82,6 @@ wss.on("connection", (ws) => {
     engineStopped();
   });
 
-    if (typeof difficulty !== "string" || !DIFFICULTIES.has(difficulty)) {
-        sendError(ws, "difficulty must be easy, medium or hard");
-        return;
-    }
   // Returns true (and tells the client why) if a new command cannot be sent now.
   function refuse() {
     if (!engineAlive) {

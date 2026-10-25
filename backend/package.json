@@ -4,13 +4,21 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node test/test_leaderboard.js && node test/test_record.js && node test/test_multi.js",
+    "test:leaderboard": "node test/test_leaderboard.js",
+    "test:record": "node test/test_record.js",
+    "test:multi": "node test/test_multi.js",
+    "test:api": "node test/test_api.js",
+    "test:ws": "node test/test_client.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+    "better-sqlite3": "^13.0.3",
+    "cors": "^2.8.6",
+    "express": "^5.3.0",
     "ws": "^8.22.0"
   }
 }
