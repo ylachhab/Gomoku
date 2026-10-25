@@ -172,27 +172,30 @@ const tests = [
         check(s2.type === 'suggest' && s2.player === 'WHITE', 'suggest now for WHITE', s2);
     }],
 
-    ['suggest in pvai: for the human, and the AI does NOT move', async () => {
+    ['hint in pvai is rejected without changing the turn', async () => {
         await newGame('pvai', 'black');
         send({ type: 'move', x: 9, y: 9 });
         await nextMsg();                                // human move
         await nextMsg();                                // AI answer
         send({ type: 'hint' });
         const s = await nextMsg();
-        check(s.type === 'suggest' && s.player === 'BLACK', 'suggest for the human (BLACK)', s);
-        await expectSilence(900);                       // no AI move triggered by suggest
+        check(s.type === 'error' && s.code === 'INVALID', 'PvAI hint rejected', s);
+        await expectSilence(300);
+        send({ type: 'move', x: 18, y: 18 });
+        check(isMove(await nextMsg(), 'BLACK', 18, 18), 'BLACK can still move', null);
+        check(isMove(await nextMsg(), 'WHITE'), 'AI answers as WHITE', null);
     }],
 
-    ['suggest when human is WHITE: for WHITE, AI keeps playing BLACK', async () => {
+    ['hint when human is WHITE is rejected, AI keeps playing BLACK', async () => {
         await newGame('pvai', 'white');
         await nextMsg();                                // AI opening
         send({ type: 'hint' });
         const s = await nextMsg();
-        check(s.type === 'suggest' && s.player === 'WHITE', 'suggest for WHITE', s);
-        await expectSilence(700);
-        send({ type: 'move', x: s.x, y: s.y });
+        check(s.type === 'error' && s.code === 'INVALID', 'PvAI hint rejected', s);
+        await expectSilence(300);
+        send({ type: 'move', x: 18, y: 18 });
         const h = await nextMsg();
-        check(isMove(h, 'WHITE', s.x, s.y), 'WHITE plays the suggestion', h);
+        check(isMove(h, 'WHITE', 18, 18), 'WHITE can still move', h);
         const a = await nextMsg();
         check(isMove(a, 'BLACK'), 'AI still answers as BLACK', a);
     }],

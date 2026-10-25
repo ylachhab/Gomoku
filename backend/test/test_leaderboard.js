@@ -43,7 +43,7 @@ function addUser(username) {
 function play(userId, over = {}) {
   return recordGame({
     userId, mode: "pvai", humanColor: "BLACK", result: "loss",
-    humanMoves: 30, humanCapture: 0, aiCapture: 0, assisted: false, ...over,
+    humanMoves: 30, humanCapture: 0, aiCapture: 0, ...over,
   });
 }
 const win25 = { result: "win", humanMoves: 25 };     // scores 1075
@@ -138,13 +138,11 @@ const tests = [
     check(steady.best_score === 1075, "best score unchanged by a worse game", steady);
   }],
 
-  ["leaderboard: assisted games and pvp games are not ranked", async () => {
+  ["leaderboard: pvp games are not ranked", async () => {
     reset();
     const omar = addUser("omar"), ghost = addUser("ghost");
     play(omar, win25);                                          // ranked: 1075
-    play(omar, { result: "win", humanMoves: 20, assisted: true });  // 1080 but used a suggestion
     play(omar, { result: "win", humanMoves: 10, mode: "pvp" });     // 1090 but not vs the AI
-    play(ghost, { result: "win", humanMoves: 20, assisted: true });
     play(ghost, { result: "win", humanMoves: 20, mode: "pvp" });
     const r = await board();
     check(JSON.stringify(names(r.data)) === '["omar"]', "only omar (ghost has no ranked game)", names(r.data));

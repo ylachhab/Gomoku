@@ -14,7 +14,7 @@ if (!require("fs").existsSync(require("path").join(BACKEND, "db.js"))) {
 // ---- What these tests expect from YOUR server.js (change here if yours differs) ----
 // error code sent when new_game has a userId/token that does not check out
 const AUTH_ERROR_CODE = process.env.AUTH_ERROR_CODE || "AUTH_FAILED";    // (the reference server.js used "INVALID_TOKEN")
-// message sent to the browser after a finished game was saved: { type, result, score, assisted }
+// message sent to the browser after a finished game was saved: { type, result, score }
 // Set it to "" (empty) if your server saves the game but sends the browser NO message:
 // the tests then check the database only.   RECORDED_TYPE= node test/test_record.js
 const RECORDED_TYPE = (process.env.RECORDED_TYPE ?? "game_recorded").replace(/^none$/, "");
@@ -139,7 +139,7 @@ const mockTests = [
     check(rows.length === 1, "1 game row", rows);
     const g = rows[0];
     check(g.user_id === u.id && g.mode === "pvai" && g.human_color === "BLACK" && g.result === "win" &&
-          g.human_moves === 5 && g.assisted === 0 && g.score === 1095, "the right row", g);
+          g.human_moves === 5 && g.score === 1095, "the right row", g);
     check(g.human_captures === 2 && g.ai_captures === 1, "captures: BLACK 4 stones -> 2 pairs, WHITE 2 -> 1", g);
     const k = counters(u.id);
     check(k.wins === 1 && k.losses === 0 && k.draws === 0, "wins = 1", k);
@@ -179,7 +179,7 @@ const mockTests = [
     check(g.score === 9, "score = 4 + 5*1 = 9", g);
   }],
 
-  ["a suggestion during the game -> recorded as assisted", async () => {
+  ["PvAI hints are rejected and the unassisted game is recorded normally", async () => {
     reset();
     const u = addUser("helped");
     const c = await connect(MOCK_PORT);
@@ -187,11 +187,34 @@ const mockTests = [
     await humanMove(c, 9, 9);
     c.send({ type: "hint" });
     const s = await c.next();
-    check(s.type === "suggest", "a suggestion", s);
+    check(s.type === "error" && s.code === "INVALID", "PvAI hint rejected", s);
+    await c.silence(100);
     for (let i = 1; i < 5; i++) await humanMove(c, 9, 9 + i);
     const rec = await recorded(c);
-    check(msgOk(rec, rec && rec.assisted === true), "a recorded message with assisted: true", rec);
-    check(games()[0].assisted === 1, "assisted = 1 in the database", games()[0]);
+    check(msgOk(rec, rec && rec.result === "win" && rec.score === 1095), "normal recorded win", rec);
+    check(games().length === 1 && games()[0].human_moves === 5, "one game, five human moves", games());
+  }],
+
+  ["database failure is reported and does not partially record a result", async () => {
+    reset();
+    const u = addUser("savefailure");
+    const c = await connect(MOCK_PORT);
+    await newGame(c, user(u, { mode: "pvai", humanColor: "black" }));
+    db.exec("CREATE TRIGGER fail_game_insert BEFORE INSERT ON games BEGIN SELECT RAISE(ABORT, 'test failure'); END;");
+    try {
+      for (let i = 0; i < 5; i++) await humanMove(c, 9, 9 + i);
+      const error = await c.next();
+      check(error.type === "error" && error.code === "RECORD_FAILED", "save failure notification", error);
+      check(games().length === 0 && counters(u.id).wins === 0, "no partial result or counter update", games());
+      await c.silence(100);
+    } finally {
+      db.exec("DROP TRIGGER fail_game_insert");
+    }
+    await newGame(c, user(u, { mode: "pvai", humanColor: "black" }));
+    for (let i = 0; i < 5; i++) await humanMove(c, 9, 9 + i);
+    const rec = await recorded(c);
+    check(msgOk(rec, rec && rec.result === "win"), "a later game saves normally", rec);
+    check(games().length === 1 && counters(u.id).wins === 1, "one successfully saved result", games());
   }],
 
   ["pvp game of a logged-in user -> nothing recorded", async () => {

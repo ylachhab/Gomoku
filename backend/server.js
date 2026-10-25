@@ -106,21 +106,16 @@ wss.on("connection", (ws) => {
     engine.stdin.write(command + "\n");
   }
 
-  // Counts the human's moves, notes suggestions, and saves the result when the
+  // Counts the human's moves and saves the result when the
   // game ends. Everything comes from the engine's replies: the browser can
   // never tell us who won.
   function trackGame(msg) {
-    if (msg.type === "suggest") {
-      busy = false;
-      ws.send(JSON.stringify(msg));
-    }
     if (msg.type !== "move" || !ACCEPTED.has(msg.result)) return;
 
     if (msg.player === game.humanColor) game.humanMoves++;
 
     if (!msg.winner || game.recorded || !game.user || game.mode !== "pvai")
       return;
-    game.recorded = true; // never record the same game twice
 
     // The engine counts captured STONES (+2 per capture); we store pairs.
     const black = Math.floor(msg.capturesBlack / 2);
@@ -138,12 +133,14 @@ wss.on("connection", (ws) => {
         humanCapture: humanIsBlack ? black : white,
         aiCapture: humanIsBlack ? white : black,
       });
+      game.recorded = true; // mark saved only after the transaction commits
       log(`recorded: ${game.user.username} ${result}, score ${score}`);
       if (ws.readyState === WebSocket.OPEN) {
         ws.send(JSON.stringify({ type: "game_recorded", result, score }));
       }
     } catch (error) {
       console.error(`[#${id}] could not record the game:`, error.message);
+      sendError(ws, "Could not save the game result", "RECORD_FAILED");
     }
   }
 

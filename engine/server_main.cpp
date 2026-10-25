@@ -58,6 +58,15 @@ void sendError(const std::string &code, const std::string &message)
               << "\",\"message\":\"" << message << "\"}" << std::endl;
 }
 
+void sendNoLegalMove(Cell player, double ms)
+{
+    // No winner is assigned: the subject does not specify a forfeiture rule
+    // for a position with no legal moves.
+    std::cout << "{\"type\":\"game_over\",\"result\":\"NO_LEGAL_MOVE\","
+              << "\"winner\":null,\"player\":\"" << colorToString(player)
+              << "\",\"timeMs\":" << ms << "}" << std::endl;
+}
+
 int main()
 {
     Rules board;
@@ -148,7 +157,8 @@ int main()
 
                 if (!board.isInside(move.first, move.second))
                 {
-                    sendError("INVALID", "AI found no move");
+                    gameOver = true;
+                    sendNoLegalMove(board.getplayer(), ms);
                     continue;
                 }
 
@@ -197,10 +207,10 @@ int main()
 
                 double ms = std::chrono::duration<double, std::milli>(end - start).count();
 
-                if (!board.isInside(move.first, move.second) ||
-                    !board.isEmpty(move.first, move.second))
+                if (!board.isInside(move.first, move.second))
                 {
-                    sendError("INVALID", "No move found");
+                    gameOver = true;
+                    sendNoLegalMove(turn, ms);
                     continue;
                 }
 
@@ -243,7 +253,7 @@ int main()
 
             else
             {
-                std::cerr << "Unknown command: " << command << std::endl;
+                sendError("INVALID", "Unknown command");
             }
         }
     }
