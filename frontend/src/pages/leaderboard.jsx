@@ -1,28 +1,32 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import axios from 'axios';
 
 export default function Leaderboard() {
   const [timeframe, setTimeframe] = useState('all'); // 'all' | 'month'
 
   // Mock data for "All Times"
   const allTimeData = [
-    { rank: 1, name: 'Player 1', avatar: '/avatars/1.png', gamesWon: 22, winRate: '80%', badge: '/achivements/top1.png' },
-    { rank: 2, name: 'Player 2', avatar: '/avatars/2.png', gamesWon: 10, winRate: '70%', badge: '/achivements/top2.png' },
-    { rank: 3, name: 'Player 3', avatar: '/avatars/3.png', gamesWon: 8, winRate: '69%', badge: '/achivements/top3.png' },
-    { rank: 4, name: 'Player 4', avatar: '/avatars/1.png', gamesWon: 7, winRate: '66%', badge: null },
-    { rank: 5, name: 'Player 5', avatar: '/avatars/2.png', gamesWon: 4, winRate: '66%', badge: null },
-    { rank: 6, name: 'You', avatar: '/avatars/3.png', gamesWon: 2, winRate: '62%', badge: null, isUser: true },
-    { rank: 7, name: 'Player 7', avatar: '/avatars/1.png', gamesWon: 1, winRate: '50%', badge: null },
+    { rank: 1, name: 'Player 1', avatar: '/avatars/1.png', score: 22, totalgames: '80%', badge: '/achivements/top1.png' },
+    { rank: 2, name: 'Player 2', avatar: '/avatars/2.png', score: 10, totalgames: '70%', badge: '/achivements/top2.png' },
+    { rank: 3, name: 'Player 3', avatar: '/avatars/3.png', score: 8, totalgames: '69%', badge: '/achivements/top3.png' },
+    { rank: 4, name: 'Player 4', avatar: '/avatars/1.png', score: 7, totalgames: '66%', badge: null },
+    { rank: 5, name: 'Player 5', avatar: '/avatars/2.png', score: 4, totalgames: '66%', badge: null },
+    { rank: 6, name: 'You', avatar: '/avatars/3.png', score: 2, totalgames: '62%', badge: null, isUser: true },
+    { rank: 7, name: 'Player 7', avatar: '/avatars/1.png', score: 1, totalgames: '50%', badge: null },
   ];
 
   // Mock data for "Last Month"
   const monthData = [
-    { rank: 1, name: 'Player 1', avatar: '/avatars/1.png', gamesWon: 12, winRate: '85%', badge: '/achivements/top1.png' },
-    { rank: 2, name: 'Player 3', avatar: '/avatars/3.png', gamesWon: 6, winRate: '72%', badge: '/achivements/top2.png' },
-    { rank: 3, name: 'You', avatar: '/avatars/3.png', gamesWon: 2, winRate: '62%', badge: '/achivements/top3.png', isUser: true },
-    { rank: 4, name: 'Player 2', avatar: '/avatars/2.png', gamesWon: 2, winRate: '50%', badge: null },
+    { rank: 1, name: 'Player 1', avatar: '/avatars/1.png', score: 12, totalgames: '85%', badge: '/achivements/top1.png' },
+    { rank: 2, name: 'Player 3', avatar: '/avatars/3.png', score: 6, totalgames: '72%', badge: '/achivements/top2.png' },
+    { rank: 3, name: 'You', avatar: '/avatars/3.png', score: 2, totalgames: '62%', badge: '/achivements/top3.png', isUser: true },
+    { rank: 4, name: 'Player 2', avatar: '/avatars/2.png', score: 2, totalgames: '50%', badge: null },
   ];
 
   const currentData = timeframe === 'all' ? allTimeData : monthData;
+
+
+  const [leaderboardData, setLeaderboardData] = useState([]);
 
   return (
     /* 1. Centered Page Layout */
@@ -54,7 +58,7 @@ export default function Leaderboard() {
         <div className="bg-[#F8E7CF]/90 backdrop-blur-md rounded-3xl p-6 md:p-10 shadow-2xl border border-white/40">
           
           {/* Timeframe Toggle Buttons - Larger Scale */}
-          <div className="flex gap-3 mb-8 bg-[#E6D4BD] p-2 rounded-2xl w-fit">
+          {/* <div className="flex gap-3 mb-8 bg-[#E6D4BD] p-2 rounded-2xl w-fit">
             <button
               onClick={() => setTimeframe('all')}
               className={`px-8 py-3 rounded-xl font-inria font-semibold text-base transition-all cursor-pointer ${
@@ -75,14 +79,14 @@ export default function Leaderboard() {
             >
               Last Month
             </button>
-          </div>
+          </div> */}
 
           {/* Leaderboard Table Header - Larger Text & Margins */}
           <div className="grid grid-cols-12 gap-3 pb-4 mb-3 px-6 text-sm md:text-base font-bold text-gray-700 border-b border-black/10 pr-8">
             <span className="col-span-1 text-center">#</span>
             <span className="col-span-5">Player</span>
-            <span className="col-span-2 text-center">Games won</span>
-            <span className="col-span-2 text-center">Win Rate</span>
+            <span className="col-span-2 text-center">Score</span>
+            <span className="col-span-2 text-center">Total Games</span>
             <span className="col-span-2 text-center">Rank</span>
           </div>
 
@@ -116,12 +120,12 @@ export default function Leaderboard() {
 
                 {/* Games Won */}
                 <span className="col-span-2 text-center font-inria text-base md:text-lg">
-                  {player.gamesWon}
+                  {player.score}
                 </span>
 
                 {/* Win Rate */}
                 <span className="col-span-2 text-center font-inria text-base md:text-lg">
-                  {player.winRate}
+                  {player.totalgames}
                 </span>
 
                 {/* Rank Badge / Number Cell - Larger Badge (w-12 h-12 / w-14 h-14) */}
