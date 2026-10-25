@@ -4,6 +4,8 @@
 #include <sstream>
 #include <string>
 #include <stdexcept>
+#include <chrono>
+#include <utility>
 
 std::string resultToString(MoveResult r)
 {
@@ -179,22 +181,24 @@ int main()
                     sendError("GAME_OVER", "The game is over, start a new one");
                     continue;
                 }
-                if (pvai && board.getplayer() != humanColor)
+                if (pvai)
                 {
-                    sendError("NOT_YOUR_TURN", "It is the human's turn");
+                    sendError("INVALID", "HINT is only available in pvp mode");
                     continue;
                 }
 
                 // Search for whoever is to move, WITHOUT playing the move.
                 Cell turn = board.getplayer();
                 ai.setColor(turn);
+
                 auto start = std::chrono::steady_clock::now();
                 std::pair<int, int> move = ai.findBestAIMove();
                 auto end = std::chrono::steady_clock::now();
-                ai.setColor(aiColor); // restore the AI's real color
+
                 double ms = std::chrono::duration<double, std::milli>(end - start).count();
 
-                if (!board.isInside(move.first, move.second))
+                if (!board.isInside(move.first, move.second) ||
+                    !board.isEmpty(move.first, move.second))
                 {
                     sendError("INVALID", "No move found");
                     continue;
@@ -225,9 +229,12 @@ int main()
                 }
 
                 pvai = (mode == "pvai");
-                humanColor = (color == "black") ? BLACK : WHITE;
-                aiColor = (humanColor == BLACK) ? WHITE : BLACK;
-                ai.setColor(aiColor);
+                if (pvai)
+                {
+                    humanColor = (color == "black") ? BLACK : WHITE;
+                    aiColor = (humanColor == BLACK) ? WHITE : BLACK;
+                    ai.setColor(aiColor);
+                }
 
                 board.reset();
                 gameOver = false;

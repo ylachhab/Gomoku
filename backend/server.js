@@ -8,17 +8,22 @@ const { tokenMatches } = require("./auth");
 const { recordGame } = require("./games");
 
 const PORT = process.env.WS_PORT || 8080;
-const ENGINE_PATH = process.env.GOMOKU_BIN || path.join(__dirname, "..", "Gomoku");
+// GOMOKU_BIN lets the tests plug in a fake engine.
+const ENGINE_PATH =
+  process.env.GOMOKU_BIN || path.join(__dirname, "..", "Gomoku");
 
 const wss = new WebSocket.Server({ port: PORT });
 console.log(`WebSocket server listening on ws://localhost:${PORT}`);
 
-const getUser = db.prepare("SELECT id, username, token_hash FROM users WHERE id = ?");
+const getUser = db.prepare(
+  "SELECT id, username, token_hash FROM users WHERE id = ?",
+);
 
 // Returns { id, username } if userId + token are valid, otherwise null.
 // The same answer for "no such user" and "wrong token".
 function authenticate(userId, token) {
-  if (!Number.isSafeInteger(userId) || userId <= 0 || typeof token !== "string") return null;
+  if (!Number.isSafeInteger(userId) || userId <= 0 || typeof token !== "string")
+    return null;
   const row = getUser.get(userId);
   if (!row || !tokenMatches(token, row.token_hash)) return null;
   return { id: row.id, username: row.username };
@@ -45,8 +50,11 @@ wss.on("connection", (ws) => {
 
   // `recorded: true` at the start = nothing to record until a game begins.
   let game = {
-    mode: null, humanColor: null, user: null,
-    humanMoves: 0, assisted: false, recorded: true,
+    mode: null,
+    humanColor: null,
+    user: null,
+    humanMoves: 0,
+    recorded: true,
   };
   let engineAlive = true;
 
@@ -102,12 +110,16 @@ wss.on("connection", (ws) => {
   // game ends. Everything comes from the engine's replies: the browser can
   // never tell us who won.
   function trackGame(msg) {
-    if (msg.type === "suggest") game.assisted = true;
+    if (msg.type === "suggest") {
+      busy = false;
+      ws.send(JSON.stringify(msg));
+    }
     if (msg.type !== "move" || !ACCEPTED.has(msg.result)) return;
 
     if (msg.player === game.humanColor) game.humanMoves++;
 
-    if (!msg.winner || game.recorded || !game.user || game.mode !== "pvai") return;
+    if (!msg.winner || game.recorded || !game.user || game.mode !== "pvai")
+      return;
     game.recorded = true; // never record the same game twice
 
     // The engine counts captured STONES (+2 per capture); we store pairs.
@@ -125,11 +137,10 @@ wss.on("connection", (ws) => {
         humanMoves: game.humanMoves,
         humanCapture: humanIsBlack ? black : white,
         aiCapture: humanIsBlack ? white : black,
-        assisted: game.assisted,
       });
       log(`recorded: ${game.user.username} ${result}, score ${score}`);
       if (ws.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify({ type: "game_recorded", result, score, assisted: game.assisted }));
+        ws.send(JSON.stringify({ type: "game_recorded", result, score }));
       }
     } catch (error) {
       console.error(`[#${id}] could not record the game:`, error.message);
@@ -154,8 +165,12 @@ wss.on("connection", (ws) => {
       const { x, y } = data;
       log("move:", x, y);
       if (
-        !Number.isInteger(x) || !Number.isInteger(y) ||
-        x < 0 || x > 18 || y < 0 || y > 18
+        !Number.isInteger(x) ||
+        !Number.isInteger(y) ||
+        x < 0 ||
+        x > 18 ||
+        y < 0 ||
+        y > 18
       ) {
         sendError(ws, "x and y must be integers between 0 and 18");
         return;
@@ -188,12 +203,28 @@ wss.on("connection", (ws) => {
       if (refuse()) return; // must come BEFORE changing `game`
 
       game = {
-        mode, humanColor: humanColor.toUpperCase(), user,
-        humanMoves: 0, assisted: false, recorded: false,
+        mode,
+        humanColor: humanColor.toUpperCase(),
+        user,
+        humanMoves: 0,
+        recorded: false,
       };
       toEngine(`NEW_GAME ${mode} ${humanColor}`);
     } else if (data.type === "hint") {
       if (refuse()) return;
+
+      if (game.mode !== "pvp") {
+        ws.send(
+          JSON.stringify({
+            type: "error",
+            code: "INVALID",
+            message: "Hints are only available in PvP mode",
+          }),
+        );
+        return;
+      }
+
+      busy = true;
       toEngine("HINT");
     } else {
       sendError(ws, "Unknown message type");
@@ -211,13 +242,18 @@ wss.on("connection", (ws) => {
 
       // Human plays WHITE -> the AI (BLACK) must open the game
       const aiOpens =
-        msg.type === "new_game" && msg.ok &&
-        game.mode === "pvai" && game.humanColor === "WHITE";
+        msg.type === "new_game" &&
+        msg.ok &&
+        game.mode === "pvai" &&
+        game.humanColor === "WHITE";
 
       // Valid, non-winning HUMAN move in pvai -> the AI answers
       const aiAnswers =
-        msg.type === "move" && msg.result === "OK" && !msg.winner &&
-        game.mode === "pvai" && msg.player === game.humanColor;
+        msg.type === "move" &&
+        msg.result === "OK" &&
+        !msg.winner &&
+        game.mode === "pvai" &&
+        msg.player === game.humanColor;
 
       if (aiOpens || aiAnswers) {
         engine.stdin.write("AI_MOVE\n"); // stay busy until the AI replies

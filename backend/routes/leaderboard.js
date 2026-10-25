@@ -12,7 +12,7 @@ router.get("/", (req, res) => {
             sum(game.result = 'win') AS wins,
             COUNT(*) AS games
         FROM games game JOIN users user ON user.id = game.user_id
-        WHERE game.mode = 'pvai' AND game.assisted = 0
+        WHERE game.mode = 'pvai'
         GROUP BY user.id
         ORDER BY best_score DESC, wins DESC, games ASC
         LIMIT 10

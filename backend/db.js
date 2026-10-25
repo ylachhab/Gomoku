@@ -33,7 +33,6 @@ db.exec(`
     human_moves INTEGER NOT NULL,
     human_captures INTEGER NOT NULL,    -- pairs/stones the human captured
     ai_captures INTEGER NOT NULL,
-    assisted INTEGER NOT NULL DEFAULT 0,  -- 1 if a suggestion was used
     score INTEGER NOT NULL,
     finished_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   );
