@@ -40,6 +40,7 @@ class AI {
     int lastDepth = 0;   
       mutable int iterDepth = 0;                    // depth of the current deepening pass
     mutable int killers[MAX_PLY][2][2] = {};      // [ply][slot][x,y]
+    std::vector<std::pair<int,int>> oppHistory;   // the opponent's last moves
   public:
     AI(Rules& r, Cell color) : rules(r), aiColor(color), table(TT_SIZE) {};
     std::vector<std::pair<int,int>> generateCandidates(int radius) const;

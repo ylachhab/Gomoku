@@ -3,9 +3,20 @@
 #include <chrono>
 #include <cstdint>
 #include <vector>
+#include <cstdlib>
+
 
 static const int WIN_SCORE = 100000000;
 static const int SEARCH_RADIUS = 1; // radius used inside the search (the root uses 2)
+
+namespace {
+struct Tally {
+    int total = 0;        // sum of the weights of every line of this color
+    int fours = 0;        // lines that need one more stone to make five
+    int openFours = 0;    // fours with both ends free
+    int openThrees = 0;   // threes that can become an open four
+};
+}
 
 // A candidate cell with its alignments, computed once and shared.
 struct CellInfo
@@ -180,56 +191,143 @@ std::vector<Move> AI::selectCandidatesFast(Cell player, size_t TopN) const
 
 int AI::Heuristic() const
 {
-    int score = 0;
-    std::pair<int, int> directions[4] = {{0, 1}, {1, 0}, {1, 1}, {1, -1}};
-    const std::vector<std::pair<int, int>> &placedStones = rules.getPlacedStones();
-    Cell opponent = (aiColor == BLACK) ? WHITE : BLACK;
-    for (const auto &element : placedStones)
+    static const int dirs[4][2] = {{0, 1}, {1, 0}, {1, 1}, {1, -1}};
+    const Cell opponent = (aiColor == BLACK) ? WHITE : BLACK;
+    Tally tally[3];                                   // indexed by Cell
+
+    auto freeAt = [&](int x, int y) { return rules.isInside(x, y) && rules.isEmpty(x, y); };
+
+    for (const auto &s : rules.getPlacedStones())
     {
-        Cell c = rules.getCell(element.first, element.second);
+        const Cell c = rules.getCell(s.first, s.second);
         if (c == EMPTY)
             continue;
-        int stoneScore = 0;
-        bool hasFive = false;
-        int bestWeight = 0;
-        int bestLength = 0;
-        int count = 0;
+        Tally &t = tally[c];
+
+        if (rules.isVulnerableToCapture(s.first, s.second, c))
+            t.total -= 100;
+
         for (int i = 0; i < 4; i++)
         {
-            int counter1 = rules.countDirection(element.first, element.second, directions[i].first, directions[i].second, c);
-            int counter2 = rules.countDirection(element.first, element.second, -directions[i].first, -directions[i].second, c);
-            int length = 1 + counter1 + counter2;
-            int weight = rules.getFreedom(element.first, element.second, directions[i].first, directions[i].second, counter1, counter2, c, length);
-            if (rules.hasSpaceForFive(element.first, element.second, directions[i].first, directions[i].second, c, length))
-                hasFive = true;
-            if (weight > bestWeight)
-            {
-                bestWeight = weight;
-                bestLength = length;
-            }
-            if (weight >= 500)
-                count++;
-        }
-        stoneScore = bestWeight;
-        std::pair<int, int> lastCoor = rules.getLastMove();
-        if (element.first == lastCoor.first && element.second == lastCoor.second && c == opponent)
-            stoneScore += bestWeight / 2;
-        if (rules.isVulnerableToCapture(element.first, element.second, c))
-            stoneScore -= 100;
-        if (hasFive && bestLength > 3)
-            stoneScore += 15000;
-        if (count >= 2)
-            stoneScore += 15000;
-        if (c == aiColor)
-            score += stoneScore;
-        else
-            score -= stoneScore;
-    }
-    int myCaptures = rules.getCaptureStones(aiColor);
-    int oppCaptures = rules.getCaptureStones(opponent);
-    score += myCaptures * myCaptures * 1000;
-    score -= oppCaptures * oppCaptures * 1000;
+            const int dx = dirs[i][0], dy = dirs[i][1];
 
+            // 1. each line is scored once: only from its first stone
+            if (rules.getCell(s.first - dx, s.second - dy) == c)
+                continue;
+
+            const int len = 1 + rules.countDirection(s.first, s.second, dx, dy, c);
+            const int fx = s.first + dx * len, fy = s.second + dy * len;   // cell after the line
+            const int bx = s.first - dx, by = s.second - dy;               // cell before the line
+            const bool gapThenStone = freeAt(fx, fy) && rules.getCell(fx + dx, fy + dy) == c;
+
+            if (len == 1 && !gapThenStone)
+                continue;
+            if (!rules.hasSpaceForFive(s.first, s.second, dx, dy, c, len))
+                continue;                                                  // dead line
+
+            if (len >= 2)
+            {
+                int w = rules.getFreedom(s.first, s.second, dx, dy, len - 1, 0, c, len);
+                // _ X X X _ with no room for an open four is not a real open three
+                if (len == 3 && w == 500 && !freeAt(fx + dx, fy + dy) && !freeAt(bx - dx, by - dy))
+                    w = 100;
+                t.total += w;
+                if (w == 5000)
+                    t.openFours++;
+                else if (w == 1000)
+                    t.fours++;
+                else if (w == 500)
+                    t.openThrees++;
+            }
+
+            // 2. split lines: X X _ X, X _ X X, X X _ X X
+            if (len <= 3 && gapThenStone)
+            {
+                const int sx = fx + dx, sy = fy + dy;                      // first stone after the gap
+                const int len2 = 1 + rules.countDirection(sx, sy, dx, dy, c);
+                const int n = len + len2;
+                if (n == 3 || n == 4)
+                {
+                    const bool openA = freeAt(bx, by);
+                    const bool openB = freeAt(sx + dx * len2, sy + dy * len2);
+                    if (n == 4)                                            // one stone in the gap makes five
+                    {
+                        t.total += 900;
+                        t.fours++;
+                    }
+                    else if (openA && openB)                               // the gap makes an open four
+                    {
+                        t.total += 400;
+                        t.openThrees++;
+                    }
+                    else if (openA || openB)
+                        t.total += 80;
+                }
+            }
+        }
+    }
+
+    // 3. figures: combinations, counted once per color
+    const Cell colors[2] = {BLACK, WHITE};
+    for (Cell c : colors)
+    {
+        Tally &t = tally[c];
+        const int fours = t.fours + t.openFours;
+        if (fours >= 2 || (fours >= 1 && t.openThrees >= 1) || t.openThrees >= 2)
+            t.total += 15000;
+    }
+
+    // 4. side to move
+    const Cell mover = rules.getplayer();
+    Tally &tMove = tally[mover];
+    Tally &tOther = tally[(mover == BLACK) ? WHITE : BLACK];
+    if (tMove.fours + tMove.openFours > 0)
+        tMove.total += 60000;          // the side to move completes a five now
+    else if (tOther.openFours > 0)
+        tOther.total += 60000;         // an open four cannot be stopped with one move
+    else if (tOther.fours > 0)
+        tOther.total += 3000;          // the side to move is forced to block
+    else if (tMove.openThrees > 0)
+        tMove.total += 5000;           // it becomes an open four on this move
+
+    int score = tally[aiColor].total - tally[opponent].total;
+
+    const int myCaptures = rules.getCaptureStones(aiColor);
+    const int oppCaptures = rules.getCaptureStones(opponent);
+    score += myCaptures * myCaptures * 300;
+    score -= oppCaptures * oppCaptures * 300;
+
+    // 5. dynamic part: lines the opponent has been building with his recent moves
+    const size_t h = oppHistory.size();
+    for (size_t i = 0; i + 1 < h; i++)
+    {
+        for (size_t j = i + 1; j < h; j++)
+        {
+            const int ddx = oppHistory[j].first - oppHistory[i].first;
+            const int ddy = oppHistory[j].second - oppHistory[i].second;
+            const int dist = std::max(std::abs(ddx), std::abs(ddy));
+            if (dist < 2 || dist > 4)
+                continue;
+            if (ddx != 0 && ddy != 0 && std::abs(ddx) != std::abs(ddy))
+                continue;                                  // not on one line
+            if (rules.getCell(oppHistory[i].first, oppHistory[i].second) != opponent ||
+                rules.getCell(oppHistory[j].first, oppHistory[j].second) != opponent)
+                continue;                                  // one of them was captured
+
+            const int sx = (ddx > 0) - (ddx < 0), sy = (ddy > 0) - (ddy < 0);
+            bool clear = true;
+            for (int k = 1; k < dist && clear; k++)        // every cell between must be empty
+                clear = (rules.getCell(oppHistory[i].first + sx * k,
+                                       oppHistory[i].second + sy * k) == EMPTY);
+            if (!clear)
+                continue;
+
+            int bonus = (dist == 2) ? 60 : (dist == 3) ? 40 : 25;
+            if (j == h - 1)
+                bonus *= 2;                                // it involves his last move
+            score -= bonus;
+        }
+    }
     return score;
 }
 
@@ -412,6 +510,16 @@ std::pair<int, int> AI::findBestAIMove()
     nodeCounter = 0;
     lastDepth = 0;
 
+        // remember the opponent's last move (used by the dynamic part of the heuristic)
+    if (rules.getPlacedStones().size() <= 1)
+        oppHistory.clear();
+    std::pair<int,int> lm = rules.getLastMove();
+    if (lm.first >= 0 && (oppHistory.empty() || oppHistory.back() != lm))
+    {
+        oppHistory.push_back(lm);
+        if (oppHistory.size() > 6)
+            oppHistory.erase(oppHistory.begin());
+    }
     rules.recomputeHash();
     for (int p = 0; p < MAX_PLY; p++)
         for (int k = 0; k < 2; k++)
