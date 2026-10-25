@@ -41,6 +41,8 @@ class AI {
       mutable int iterDepth = 0;                    // depth of the current deepening pass
     mutable int killers[MAX_PLY][2][2] = {};      // [ply][slot][x,y]
     std::vector<std::pair<int,int>> oppHistory;   // the opponent's last moves
+    double timeLimit = 0.45;
+
   public:
     AI(Rules& r, Cell color) : rules(r), aiColor(color), table(TT_SIZE) {};
     std::vector<std::pair<int,int>> generateCandidates(int radius) const;
@@ -51,6 +53,10 @@ class AI {
     int minimax(int depth, int alpha, int beta, bool isMaximizing) const;
     std::pair<int, int> findBestAIMove();
     int getLastDepth() const { return lastDepth; }
+    void setTimeLimit(double timer);
+    bool setDifficulty(const std::string& level);
+    void resetSearch();
+    void setColor(Cell color);
 };
 
 #endif

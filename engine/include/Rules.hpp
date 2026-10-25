@@ -14,7 +14,9 @@ enum MoveResult {
     MOVE_DOUBLE_THREE,
     MOVE_WIN_ALIGNMENT,
     MOVE_WIN_ALIGNMENT_CONFERM,
-    MOVE_WIN_CAPTURE
+    MOVE_WIN_CAPTURE,
+    MOVE_DENIED,
+    GAME_OVER
 };
 
 struct MoveRecord {
@@ -39,6 +41,7 @@ class Rules {
     bool pendingWin;
     Cell pendingWinner;
     std::vector<std::pair<int, int>> placedStones;
+    std::vector<std::pair<int, int>> lastCaptured;
     uint64_t hash;
   public:  
     Rules();
@@ -73,6 +76,7 @@ class Rules {
     int getMaxAlignment(int x, int y, Cell player) const;
     int getFreedom(int x, int y, int dx, int dy, int forwardCount, int backwardCount, Cell player, int length) const;
     const std::vector<std::pair<int, int>>& getPlacedStones() const;
+    const std::vector<std::pair<int, int>>& getLastCaptured() const;
     bool hasSpaceForFive(int x, int y, int dx, int dy, Cell player, int length) const;
     MoveResult applyMove(int x, int y);
     MoveRecord playMove(int x, int y);
@@ -81,6 +85,7 @@ class Rules {
     uint64_t getHash() const;
     void recomputeHash();
     bool hasVulnerablePair(Cell player) const;
+    void reset();
 };
  
 #endif

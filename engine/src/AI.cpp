@@ -139,6 +139,14 @@ static bool forcedMoves(const Rules &rules,
     return !out.empty();
 }
 
+void AI::setTimeLimit(double timer){
+    timeLimit = timer;
+}
+
+void AI::setColor(Cell color){
+    aiColor = color;
+}
+
 std::vector<std::pair<int, int>> AI::generateCandidates(int radius) const
 {
     std::vector<std::pair<int, int>> candidates;
@@ -502,7 +510,7 @@ int AI::minimax(int depth, int alpha, int beta, bool isMaximizing) const
 
 std::pair<int, int> AI::findBestAIMove()
 {
-    const double timeLimit = 0.45;
+    // const double timeLimit = 0.45;
     auto start = std::chrono::steady_clock::now();
     deadline = start + std::chrono::duration_cast<std::chrono::steady_clock::duration>(
                            std::chrono::duration<double>(timeLimit));
@@ -550,7 +558,7 @@ std::pair<int, int> AI::findBestAIMove()
             candidates = rankCandidates(*this, rules, cells, aiColor, 10);
     }
     if (candidates.empty())
-        return {-1, -1};
+        return {9, 9};
 
     // A move that wins right now needs no search.
     for (const auto &m : candidates)
@@ -599,6 +607,24 @@ std::pair<int, int> AI::findBestAIMove()
     }
 
     lastDepth = reachedDepth;
-    std::cout << "depth " << reachedDepth << ", nodes " << nodeCounter << std::endl;
+    std::cerr << "depth " << reachedDepth << ", nodes " << nodeCounter << std::endl;
     return bestMoveOverall;
+}
+
+
+bool AI::setDifficulty(const std::string& level){
+    if (level == "easy")        { timeLimit = 0.05; }
+    else if (level == "medium") { timeLimit = 0.20; }
+    else if (level == "hard")   { timeLimit = 0.45; }
+    else
+        return false;
+    return true;
+}
+
+void AI::resetSearch()
+{
+    std::fill(table.begin(), table.end(), TTEntry());   // scores from the old game are wrong now
+    lastDepth = 0;
+    nodeCounter = 0;
+    timeUp = false;
 }

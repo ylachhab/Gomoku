@@ -65,6 +65,10 @@ bool Rules::isEmpty(int x, int y) const {
     return grid[x][y] == EMPTY;
 }
  
+const std::vector<std::pair<int, int>>& Rules::getLastCaptured() const {
+    return lastCaptured;
+}
+
 std::pair<int, int> Rules::getLastMove() const {
     return {lastX, lastY};
 }
@@ -290,6 +294,8 @@ void Rules::capture(int x, int y, int dx, int dy, Cell player,
             int firstY = y - dy;
             grid[firstX][firstY] = EMPTY;
             grid[x][y] = EMPTY;
+            lastCaptured.push_back({x - dx, y - dy});
+            lastCaptured.push_back({x, y});
  
             auto it = std::find(placedStones.begin(), placedStones.end(),
                                 std::make_pair(firstX, firstY));
@@ -476,6 +482,7 @@ MoveResult Rules::applyMove(int x, int y) {
     int prevLastX = lastX;
     int prevLastY = lastY;
 
+    lastCaptured.clear();
     if (!placeStone(x, y))
         return MOVE_OCCUPIED;
 
@@ -575,4 +582,18 @@ bool Rules::hasVulnerablePair(Cell player) const {
             isVulnerableToCapture(s.first, s.second, player))
             return true;
     return false;
+}
+
+void Rules::reset() {
+    currentPlayer = BLACK;
+    lastX = -1;
+    lastY = -1;
+    capturedStonesP1 = 0;
+    capturedStonesP2 = 0;
+    pendingWin = false;
+    pendingWinner = EMPTY;
+    placedStones.clear();
+    for (int i = 0; i < size; i++)
+        for (int j = 0; j < size; j++)
+            grid[i][j] = EMPTY;
 }
