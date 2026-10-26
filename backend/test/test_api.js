@@ -1,5 +1,6 @@
 // Usage (api.js must be running):  node test_api.js
-const BASE = "http://localhost:3001/api";
+const BASE = process.env.API_BASE || "http://localhost:3001/api";
+const password = "test-password-123";
 const json = { "Content-Type": "application/json" };
 const rand = Math.random().toString(36).slice(2, 8);
 
@@ -22,14 +23,14 @@ let alice, bob;
 
 const tests = [
   ["create user -> 201, token returned once, no token_hash", async () => {
-    const r = await call("POST", "/users", { body: { username: `alice_${rand}`, avatar_url: "/avatars/1.png" } });
+    const r = await call("POST", "/users", { body: { username: `alice_${rand}`, password, avatar_url: "/avatars/1.png" } });
     check(r.status === 201, "201", r);
     check(/^[0-9a-f]{64}$/.test(r.data.token), "a 64-hex token", r.data);
-    check(!("token_hash" in r.data), "no token_hash in response", r.data);
+    check(!("token_hash" in r.data) && !("password_hash" in r.data), "no token_hash in response", r.data);
     alice = r.data;
   }],
   ["second user", async () => {
-    const r = await call("POST", "/users", { body: { username: `bob_${rand}`, avatar_url: "/avatars/2.png" } });
+    const r = await call("POST", "/users", { body: { username: `bob_${rand}`, password, avatar_url: "/avatars/2.png" } });
     check(r.status === 201, "201", r);
     bob = r.data;
   }],
@@ -37,7 +38,7 @@ const tests = [
     for (const p of [`/users/${alice.id}`]) {
       const r = await call("GET", p);
       check(r.status === 200 && r.data.username === alice.username, `public profile at ${p}`, r);
-      check(!("token" in r.data) && !("token_hash" in r.data), "no secrets", r.data);
+      check(!("token" in r.data) && !("token_hash" in r.data) && !("password_hash" in r.data), "no secrets", r.data);
     }
   }],
   ["PATCH without a token -> 401", async () => {
@@ -57,7 +58,7 @@ const tests = [
   ["PATCH with the owner's token -> 200 and changed", async () => {
     const r = await call("PATCH", `/users/${alice.id}`, { body: { avatar_url: "/avatars/3.png" }, token: alice.token });
     check(r.status === 200 && r.data.avatar_url === "/avatars/3.png", "avatar updated", r);
-    check(!("token_hash" in r.data), "no token_hash", r.data);
+    check(!("token_hash" in r.data) && !("password_hash" in r.data), "no token_hash", r.data);
   }],
   ["PATCH with an invalid value (valid token) -> 400", async () => {
     const r = await call("PATCH", `/users/${alice.id}`, { body: { avatar_url: "/evil.png" }, token: alice.token });
@@ -76,19 +77,26 @@ const tests = [
     const nf = await call("GET", "/nothing");
     check(nf.status === 404 && nf.data && nf.data.error, "JSON 404", nf);
   }],
-  ["login with the right token -> 200 profile", async () => {
-    const r = await call("POST", "/login", { body: { username: alice.username, token: alice.token } });
-    check(r.status === 200 && r.data.id === alice.id && !("token_hash" in r.data), "profile", r);
+  ["login with a password -> 200 profile and a new usable token", async () => {
+    const r = await call("POST", "/login", { body: { username: alice.username, password } });
+    check(r.status === 200 && r.data.id === alice.id && !("token_hash" in r.data) && !("password_hash" in r.data), "profile", r);
+    check(/^[0-9a-f]{64}$/.test(r.data.token) && r.data.token !== alice.token, "new token", r);
+    const oldSession = await call("PATCH", `/users/${alice.id}`, { body: { avatar_url: "/avatars/1.png" }, token: alice.token });
+    check(oldSession.status === 401, "old token revoked", oldSession);
+    alice = r.data;
+    const newSession = await call("PATCH", `/users/${alice.id}`, { body: { avatar_url: "/avatars/1.png" }, token: alice.token });
+    check(newSession.status === 200, "new token works", newSession);
   }],
   ["login is case-insensitive on the username", async () => {
-    const r = await call("POST", "/login", { body: { username: alice.username.toUpperCase(), token: alice.token } });
+    const r = await call("POST", "/login", { body: { username: alice.username.toUpperCase(), password } });
     check(r.status === 200, "200", r);
   }],
-  ["login: wrong token / other user's token / unknown user -> same 401", async () => {
+  ["login: invalid credentials -> same 401", async () => {
     const bads = [
-      { username: alice.username, token: "0".repeat(64) },
+      { username: alice.username, password: "wrong-password" },
+      { username: alice.username, password: 123 },
       { username: alice.username, token: bob.token },
-      { username: "nobody_here", token: alice.token },
+      { username: "nobody_here", password },
       { username: alice.username },
       { token: alice.token },
     ];
@@ -101,7 +109,7 @@ const tests = [
     check(msgs.size === 1, "one identical error message for all failures", [...msgs]);
   }],
   ["duplicate username (any case) -> 409", async () => {
-    const r = await call("POST", "/users", { body: { username: alice.username.toUpperCase(), avatar_url: "/avatars/1.png" } });
+    const r = await call("POST", "/users", { body: { username: alice.username.toUpperCase(), password, avatar_url: "/avatars/1.png" } });
     check(r.status === 409, "409", r);
   }],
   ["POST with no body -> 400, not a 500 crash", async () => {

@@ -1,24 +1,27 @@
 const express = require("express");
 const db = require("../db");
-const { tokenMatches, publicUser } = require("../auth");
+const { hashToken, publicUser, passwordMatches, generateToken } = require("../auth");
 
 const router = express.Router();
 
-// Check a saved session: { username, token } -> the user's profile
+// Sign in with { username, password } and issue a new session token.
 router.post("/", (req, res) => {
-  const { username, token } = req.body ?? {};
+  const { username, password } = req.body ?? {};
 
-  const user =
-    typeof username === "string"
-      ? db.prepare("SELECT * FROM users WHERE username = ?").get(username)
-      : null;
-
-  // Same answer for "no such user" and "wrong token"
-  if (!user || !tokenMatches(token, user.token_hash)) {
-    return res.status(401).json({ error: "Invalid username or token." });
+  if (typeof username !== "string" || typeof password !== "string") {
+    return res.status(401).json({ error: "Invalid username or password." });
   }
 
-  return res.json(publicUser(user));
+
+  const user = db.prepare("SELECT * FROM users WHERE username = ?").get(username);
+
+  if (!user || !passwordMatches(password, user.password_hash)) {
+    return res.status(401).json({ error: "Invalid username or password." });
+  }
+
+  const newToken = generateToken();
+  db.prepare("UPDATE users SET token_hash = ? WHERE id = ?").run(hashToken(newToken), user.id);
+  return res.json({ ...publicUser(user), token: newToken });
 });
 
 module.exports = router;

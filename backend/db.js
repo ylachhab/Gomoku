@@ -14,6 +14,8 @@ db.exec(`
     avatar_url TEXT,
     background TEXT,
     token_hash TEXT,
+    password_hash TEXT,
+    
     -- theme TEXT NOT NULL DEFAULT 'dark'
     --   CHECK (theme IN ('dark', 'light')),
     wins INTEGER NOT NULL DEFAULT 0,
@@ -33,19 +35,29 @@ db.exec(`
     human_moves INTEGER NOT NULL,
     human_captures INTEGER NOT NULL,    -- pairs/stones the human captured
     ai_captures INTEGER NOT NULL,
-    assisted INTEGER NOT NULL DEFAULT 0,  -- 1 if a suggestion was used
     score INTEGER NOT NULL,
     finished_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   );
   CREATE INDEX IF NOT EXISTS idx_games_user ON games(user_id);
 `);
 
-// Migration: databases created before tokens existed have no token_hash column.
-// (CREATE TABLE IF NOT EXISTS does not change an existing table.)
-// const columns = db.prepare("PRAGMA table_info(users)").all().map((c) => c.name);
-// if (!columns.includes("token_hash")) {
-//   db.exec("ALTER TABLE users ADD COLUMN token_hash TEXT");
-// }
+
+
+
+// CREATE TABLE IF NOT EXISTS does not add columns to existing databases.
+const columns = db.prepare("PRAGMA table_info(users)").all().map((c) => c.name);
+if (!columns.includes("token_hash")) {
+  db.exec("ALTER TABLE users ADD COLUMN token_hash TEXT");
+}
+if (!columns.includes("password_hash")) {
+  db.exec("ALTER TABLE users ADD COLUMN password_hash TEXT");
+}
+
+// Remove hint tracking from databases created with the old schema.
+const gameColumns = db.prepare("PRAGMA table_info(games)").all();
+if (gameColumns.some((column) => column.name === "assisted")) {
+  db.exec("ALTER TABLE games DROP COLUMN assisted");
+}
 
 // Verify the database structure
 // node -e "const db = require('./db'); console.table(db.prepare('PRAGMA table_info(users)').all());"

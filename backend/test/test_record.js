@@ -14,7 +14,7 @@ if (!require("fs").existsSync(require("path").join(BACKEND, "db.js"))) {
 // ---- What these tests expect from YOUR server.js (change here if yours differs) ----
 // error code sent when new_game has a userId/token that does not check out
 const AUTH_ERROR_CODE = process.env.AUTH_ERROR_CODE || "AUTH_FAILED";    // (the reference server.js used "INVALID_TOKEN")
-// message sent to the browser after a finished game was saved: { type, result, score, assisted }
+// message sent to the browser after a finished game was saved: { type, result, score }
 // Set it to "" (empty) if your server saves the game but sends the browser NO message:
 // the tests then check the database only.   RECORDED_TYPE= node test/test_record.js
 const RECORDED_TYPE = (process.env.RECORDED_TYPE ?? "game_recorded").replace(/^none$/, "");
@@ -116,7 +116,7 @@ async function recorded(c) {
       `no "${RECORDED_TYPE}" message arrived after the game ended. ` +
       (rows > 0
         ? `The game WAS saved (${rows} row in the games table), so the server just sends no message: ` +
-          `either send { type: "${RECORDED_TYPE}", result, score, assisted } to the browser, or run the tests with RECORDED_TYPE= (empty).`
+          `either send { type: "${RECORDED_TYPE}", result, score } to the browser, or run the tests with RECORDED_TYPE= (empty).`
         : `Nothing was saved either (0 rows in the games table): the server did not record the game.`));
   }
 }
@@ -139,7 +139,7 @@ const mockTests = [
     check(rows.length === 1, "1 game row", rows);
     const g = rows[0];
     check(g.user_id === u.id && g.mode === "pvai" && g.human_color === "BLACK" && g.result === "win" &&
-          g.human_moves === 5 && g.assisted === 0 && g.score === 1095, "the right row", g);
+          g.human_moves === 5 && g.score === 1095, "the right row", g);
     check(g.human_captures === 2 && g.ai_captures === 1, "captures: BLACK 4 stones -> 2 pairs, WHITE 2 -> 1", g);
     const k = counters(u.id);
     check(k.wins === 1 && k.losses === 0 && k.draws === 0, "wins = 1", k);
@@ -179,7 +179,7 @@ const mockTests = [
     check(g.score === 9, "score = 4 + 5*1 = 9", g);
   }],
 
-  ["a suggestion during the game -> recorded as assisted", async () => {
+  ["a suggestion during the game -> game is still recorded", async () => {
     reset();
     const u = addUser("helped");
     const c = await connect(MOCK_PORT);
@@ -190,8 +190,8 @@ const mockTests = [
     check(s.type === "suggest", "a suggestion", s);
     for (let i = 1; i < 5; i++) await humanMove(c, 9, 9 + i);
     const rec = await recorded(c);
-    check(msgOk(rec, rec && rec.assisted === true), "a recorded message with assisted: true", rec);
-    check(games()[0].assisted === 1, "assisted = 1 in the database", games()[0]);
+    check(msgOk(rec, rec && rec.result === "win"), "a recorded win after a hint", rec);
+    check(games().length === 1 && games()[0].score === 1095, "game saved with its score", games());
   }],
 
   ["pvp game of a logged-in user -> nothing recorded", async () => {

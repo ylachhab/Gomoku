@@ -5,6 +5,8 @@ const {
   hashToken,
   tokenMatches,
   publicUser,
+  validPassword,
+  hashPassword,
 } = require("../auth");
 
 const router = express.Router();
@@ -19,16 +21,17 @@ const ALLOWED_BACKGROUNDS = [
 
 // Create a new user
 router.post("/", (req, res) => {
-  const { username, avatar_url } = req.body ?? {};
+  const { username, password } = req.body ?? {};
   if (typeof username != "string" || !/^[a-zA-Z0-9_]{3,20}$/.test(username)) {
     return res.status(400).json({
       error: "Invalid username.",
     });
   }
 
-  if (!ALLOWED_AVATARS.includes(avatar_url)) {
+
+  if (!validPassword(password)) {
     return res.status(400).json({
-      error: "Invalid avatar.",
+      error: `Password must be between 8 and 25 characters.`,
     });
   }
 
@@ -39,11 +42,11 @@ router.post("/", (req, res) => {
     const result = db
       .prepare(
         `
-        INSERT INTO users (username, avatar_url, token_hash)
-        VALUES (?, ?, ?)
+        INSERT INTO users (username, avatar_url, background, token_hash, password_hash)
+        VALUES (?, ?, ?, ?, ?)
         `,
       )
-      .run(username, avatar_url, tokenHash); // run returns an object with lastInsertRowid and changes changes: 1,lastInsertRowid: 5
+      .run(username, "/avatars/1.png", "/backgrounds/1.png", tokenHash, hashPassword(password)); // run returns an object with lastInsertRowid and changes changes: 1,lastInsertRowid: 5
 
     const user = db
       .prepare(

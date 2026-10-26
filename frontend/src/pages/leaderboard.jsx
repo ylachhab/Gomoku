@@ -85,7 +85,7 @@ export default function Leaderboard() {
                   Player vs AI
                 </h2>
                 <p className="mt-0.5 text-xs text-[#625849] sm:text-sm">
-                  Unassisted games. Your best score.
+                  Your best score against the AI.
                 </p>
               </div>
             </div>
@@ -137,7 +137,7 @@ export default function Leaderboard() {
                 The board is yours to begin.
               </h3>
               <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-[#625849]">
-                Finish an unassisted game against the AI to put your first score
+                Finish a game against the AI to put your first score
                 on the leaderboard.
               </p>
             </div>
