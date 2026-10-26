@@ -1,169 +1,254 @@
-import { useState, useEffect } from 'react';
-import axios from 'axios';
+import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
+import { ArrowRight, Bot, Trophy } from "lucide-react";
+import axios from "axios";
+
+const badgeMapping = {
+  1: "/achivements/top1.png",
+  2: "/achivements/top2.png",
+  3: "/achivements/top3.png",
+};
 
 export default function Leaderboard() {
-  const [timeframe, setTimeframe] = useState('all'); // 'all' | 'month'
-
-  // Mock data for "All Times"
-  const allTimeData = [
-    { rank: 1, name: 'Player 1', avatar: '/avatars/1.png', score: 22, totalgames: '80%', badge: '/achivements/top1.png' },
-    { rank: 2, name: 'Player 2', avatar: '/avatars/2.png', score: 10, totalgames: '70%', badge: '/achivements/top2.png' },
-    { rank: 3, name: 'Player 3', avatar: '/avatars/3.png', score: 8, totalgames: '69%', badge: '/achivements/top3.png' },
-    { rank: 4, name: 'Player 4', avatar: '/avatars/1.png', score: 7, totalgames: '66%', badge: null },
-    { rank: 5, name: 'Player 5', avatar: '/avatars/2.png', score: 4, totalgames: '66%', badge: null },
-    { rank: 6, name: 'You', avatar: '/avatars/3.png', score: 2, totalgames: '62%', badge: null, isUser: true },
-    { rank: 7, name: 'Player 7', avatar: '/avatars/1.png', score: 1, totalgames: '50%', badge: null },
-  ];
-
-  // Mock data for "Last Month"
-  const monthData = [
-    { rank: 1, name: 'Player 1', avatar: '/avatars/1.png', score: 12, totalgames: '85%', badge: '/achivements/top1.png' },
-    { rank: 2, name: 'Player 3', avatar: '/avatars/3.png', score: 6, totalgames: '72%', badge: '/achivements/top2.png' },
-    { rank: 3, name: 'You', avatar: '/avatars/3.png', score: 2, totalgames: '62%', badge: '/achivements/top3.png', isUser: true },
-    { rank: 4, name: 'Player 2', avatar: '/avatars/2.png', score: 2, totalgames: '50%', badge: null },
-  ];
-
-  const currentData = timeframe === 'all' ? allTimeData : monthData;
-
-
   const [leaderboardData, setLeaderboardData] = useState([]);
+  const [status, setStatus] = useState("loading");
+  const [retryCount, setRetryCount] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const fetchLeaderboardData = async () => {
+      try {
+        const response = await axios.get("/api/leaderboard", {
+          signal: controller.signal,
+        });
+        setLeaderboardData(response.data);
+        setStatus("success");
+      } catch (error) {
+        if (!axios.isCancel(error)) setStatus("error");
+      }
+    };
+    fetchLeaderboardData();
+    return () => controller.abort();
+  }, [retryCount]);
 
   return (
-    /* 1. Centered Page Layout */
-    <div className="relative min-h-[calc(100vh-73px)] bg-[#F5E6D0] text-[#2b2b22] flex flex-col justify-center items-center px-4 py-8 overflow-x-hidden">
-      
-      {/* Background Graphic Artwork */}
-      <div className="absolute inset-0 pointer-events-none select-none overflow-hidden z-0">
+    <main className="relative min-h-[calc(100vh-73px)] overflow-hidden bg-[#F5E6D0] px-4 py-10 text-[#232C22] sm:px-6 md:py-16">
+      <div
+        className="pointer-events-none absolute inset-0 select-none"
+        aria-hidden="true"
+      >
         <img
           src="/backgrounds/appBackg.png"
-          alt="Leaderboard Background"
-          className="w-full h-full object-cover opacity-50"
+          alt=""
+          className="h-full w-full object-cover opacity-40"
         />
       </div>
-
-      {/* Main Content Container - Expanded Width (max-w-6xl) */}
-      <div className="relative z-10 w-full max-w-6xl mx-auto">
-        
-        {/* Header Title - Larger Typography */}
-        <div className="mb-8">
-          <h1 className="font-inria text-4xl md:text-5xl font-bold text-[#2b2b22]">
-            Leaderboard
-          </h1>
-          <p className="font-inria text-base md:text-lg text-gray-700 mt-1.5">
-            Top players and their scores
-          </p>
-        </div>
-
-        {/* Leaderboard Card Container - Larger Padding & Shadow */}
-        <div className="bg-[#F8E7CF]/90 backdrop-blur-md rounded-3xl p-6 md:p-10 shadow-2xl border border-white/40">
-          
-          {/* Timeframe Toggle Buttons - Larger Scale */}
-          {/* <div className="flex gap-3 mb-8 bg-[#E6D4BD] p-2 rounded-2xl w-fit">
-            <button
-              onClick={() => setTimeframe('all')}
-              className={`px-8 py-3 rounded-xl font-inria font-semibold text-base transition-all cursor-pointer ${
-                timeframe === 'all'
-                  ? 'bg-[#986255] text-white shadow-md'
-                  : 'text-[#2b2b22] hover:bg-black/5'
-              }`}
-            >
-              All Times
-            </button>
-            <button
-              onClick={() => setTimeframe('month')}
-              className={`px-8 py-3 rounded-xl font-inria font-semibold text-sm md:text-base transition-all cursor-pointer ${
-                timeframe === 'month'
-                  ? 'bg-[#986255] text-white shadow-md'
-                  : 'text-[#2b2b22] hover:bg-black/5'
-              }`}
-            >
-              Last Month
-            </button>
-          </div> */}
-
-          {/* Leaderboard Table Header - Larger Text & Margins */}
-          <div className="grid grid-cols-12 gap-3 pb-4 mb-3 px-6 text-sm md:text-base font-bold text-gray-700 border-b border-black/10 pr-8">
-            <span className="col-span-1 text-center">#</span>
-            <span className="col-span-5">Player</span>
-            <span className="col-span-2 text-center">Score</span>
-            <span className="col-span-2 text-center">Total Games</span>
-            <span className="col-span-2 text-center">Rank</span>
+      <div className="relative mx-auto w-full max-w-6xl">
+        <header className="mb-8 flex flex-col justify-between gap-6 sm:mb-10 md:flex-row md:items-end">
+          <div className="max-w-2xl">
+            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#82463C]/20 bg-[#F8E7CF]/80 px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-[#82463C]">
+              <Trophy size={14} aria-hidden="true" /> The best on the board
+            </div>
+            <h1 className="font-inria text-4xl font-bold tracking-tight sm:text-5xl md:text-6xl">
+              Leaderboard
+            </h1>
+            <p className="mt-4 font-inria text-xl text-[#5E3827] sm:text-2xl">
+              Every move counts.
+            </p>
+            <p className="mt-2 max-w-lg text-sm leading-relaxed text-[#625849] sm:text-base">
+              Play smart, challenge the AI, and climb the ranks. See how your
+              best score stacks up against the Gomoku community.
+            </p>
           </div>
+          <Link
+            to="/play"
+            className="inline-flex w-fit shrink-0 items-center justify-center gap-3 rounded-full bg-[#232C22] px-6 py-3 text-sm font-semibold text-[#F8E7CF] shadow-md transition-colors hover:bg-[#3e4d3e] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#232C22]"
+          >
+            Make your move <ArrowRight size={17} aria-hidden="true" />
+          </Link>
+        </header>
 
-          {/* 2. Scrollable Table Body (Sized for exactly 6 rows with height h-20 each) */}
-          <div className="space-y-3 max-h-[528px] overflow-y-auto pr-3 custom-leaderboard-scrollbar">
-            {currentData.map((player) => (
-              <div
-                key={player.rank}
-                className={`grid grid-cols-12 gap-3 items-center px-6 h-20 rounded-3xl transition-all shrink-0 ${
-                  player.isUser
-                    ? 'bg-[#232C22]/60 text-white font-bold shadow-lg hover:bg-[#232C22]/80'
-                    : 'hover:bg-black/5 text-[#2b2b22]'
-                }`}
-              >
-                {/* # Rank Number */}
-                <span className="col-span-1 text-center font-bold text-base md:text-lg">
-                  {player.rank}
-                </span>
-
-                {/* Player Avatar & Name - Larger Avatar (w-13 h-13 / w-14 h-14) */}
-                <div className="col-span-5 flex items-center gap-4 overflow-hidden">
-                  <img
-                    src={player.avatar}
-                    alt={player.name}
-                    className="w-12 h-12 md:w-14 md:h-14 rounded-full object-cover border-2 border-white/60 shadow-md shrink-0"
-                  />
-                  <span className="font-inria text-base md:text-lg font-semibold truncate">
-                    {player.name}
-                  </span>
-                </div>
-
-                {/* Games Won */}
-                <span className="col-span-2 text-center font-inria text-base md:text-lg">
-                  {player.score}
-                </span>
-
-                {/* Win Rate */}
-                <span className="col-span-2 text-center font-inria text-base md:text-lg">
-                  {player.totalgames}
-                </span>
-
-                {/* Rank Badge / Number Cell - Larger Badge (w-12 h-12 / w-14 h-14) */}
-                <div className="col-span-2 flex justify-center items-center h-full">
-                  {player.badge ? (
-                    <img
-                      src={player.badge}
-                      alt={`Rank ${player.rank} Badge`}
-                      className="w-14 h-14 md:w-15 md:h-15 object-contain drop-shadow-md shrink-0"
-                    />
-                  ) : (
-                    <span className="text-base font-bold">{player.rank}</span>
-                  )}
-                </div>
+        <section
+          aria-labelledby="rankings-title"
+          className="overflow-hidden rounded-3xl border border-white/60 bg-[#FCF1E0]/95 shadow-xl backdrop-blur-md"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#232C22]/10 px-5 py-5 sm:px-8 sm:py-6">
+            <div className="flex items-center gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#232C22] text-[#F8E7CF]">
+                <Bot size={23} aria-hidden="true" />
               </div>
-            ))}
+              <div>
+                <h2
+                  id="rankings-title"
+                  className="font-inria text-xl font-bold"
+                >
+                  Player vs AI
+                </h2>
+                <p className="mt-0.5 text-xs text-[#625849] sm:text-sm">
+                  Unassisted games. Your best score.
+                </p>
+              </div>
+            </div>
+            <span className="rounded-full border border-[#232C22]/15 px-3 py-1 text-xs font-medium text-[#625849]">
+              All-time top 10
+            </span>
           </div>
 
-        </div>
+          {status === "loading" && (
+            <div
+              role="status"
+              className="px-6 py-20 text-center text-[#625849]"
+            >
+              <span
+                aria-hidden="true"
+                className="mx-auto mb-4 block h-7 w-7 rounded-full border-2 border-[#232C22]/15 border-t-[#232C22] motion-safe:animate-spin"
+              />
+              Setting up the rankings…
+            </div>
+          )}
+          {status === "error" && (
+            <div role="alert" className="px-6 py-16 text-center">
+              <p className="font-inria text-xl font-bold">
+                The rankings couldn’t load.
+              </p>
+              <p className="mt-2 text-sm text-[#625849]">
+                Give it another try to see who’s leading.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setStatus("loading");
+                  setRetryCount((count) => count + 1);
+                }}
+                className="mt-5 rounded-full bg-[#232C22] px-5 py-2 text-sm text-[#F8E7CF] hover:bg-[#3e4d3e] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#232C22]"
+              >
+                Try again
+              </button>
+            </div>
+          )}
+          {status === "success" && leaderboardData.length === 0 && (
+            <div className="px-6 py-16 text-center">
+              <Trophy
+                className="mx-auto mb-4 text-[#82463C]"
+                size={32}
+                aria-hidden="true"
+              />
+              <h3 className="font-inria text-2xl font-bold">
+                The board is yours to begin.
+              </h3>
+              <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-[#625849]">
+                Finish an unassisted game against the AI to put your first score
+                on the leaderboard.
+              </p>
+            </div>
+          )}
+          {status === "success" && leaderboardData.length > 0 && (
+            <div
+              tabIndex={0}
+              role="region"
+              aria-label="Player rankings, scroll to see all results"
+              className="custom-scrollbar max-h-[560px] overflow-auto px-3 pb-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#82463C] sm:px-5"
+              // className="max-h-[560px] overflow-auto  px-3 pb-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#82463C] sm:px-5"
+            >
+              <table className="w-full min-w-[540px] border-separate border-spacing-y-2 text-left">
+                <caption className="sr-only">
+                  Top 10 players ranked by best score, then wins, then fewest
+                  games.
+                </caption>
+                <thead className="sticky top-0 z-10 bg-[#FCF1E0] text-xs uppercase tracking-wider text-[#625849]">
+                  <tr>
+                    <th scope="col" className="w-16 px-3 py-4 text-center">
+                      Place
+                    </th>
+                    <th scope="col" className="px-4 py-4">
+                      Player
+                    </th>
+                    <th scope="col" className="px-4 py-4 text-right">
+                      Best score
+                    </th>
+                    <th scope="col" className="px-4 py-4 text-right">
+                      Games
+                    </th>
+                    <th scope="col" className="w-20 px-3 py-4 text-center">
+                      Badge
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {leaderboardData.map((player, index) => {
+                    const rank = index + 1;
+                    return (
+                      <tr
+                        key={player.id ?? player.username}
+                        className={`transition-colors ${player.isUser ? "bg-[#232C22] text-[#F8E7CF]" : rank === 1 ? "bg-[#EBD8B6]/65 hover:bg-[#EBD8B6]" : "hover:bg-[#EBD8B6]/40"}`}
+                      >
+                        <td className="rounded-l-2xl px-3 py-3 text-center font-inria text-lg font-bold tabular-nums">
+                          {String(rank).padStart(2, "0")}
+                        </td>
+                        <th scope="row" className="px-4 py-3">
+                          <div className="flex items-center gap-3">
+                            <img
+                              src={player.avatar_url || "/avatars/1.png"}
+                              onError={(event) => {
+                                event.currentTarget.onerror = null;
+                                if (
+                                  !event.currentTarget.src.endsWith(
+                                    "/avatars/1.png",
+                                  )
+                                )
+                                  event.currentTarget.src = "/avatars/1.png";
+                              }}
+                              alt=""
+                              className="h-11 w-11 shrink-0 rounded-full border-2 border-white/70 object-cover shadow-sm sm:h-12 sm:w-12"
+                            />
+                            <span
+                              className="max-w-[180px] truncate font-inria text-base sm:text-lg"
+                              title={player.username}
+                            >
+                              {player.username}
+                            </span>
+                            {player.isUser && (
+                              <span className="text-xs font-normal opacity-75">
+                                You
+                              </span>
+                            )}
+                          </div>
+                        </th>
+                        <td className="px-4 py-3 text-right font-inria text-xl font-bold tabular-nums">
+                          {player.best_score}
+                        </td>
+                        <td className="px-4 py-3 text-right text-sm tabular-nums">
+                          {player.games}
+                        </td>
+                        <td className="rounded-r-2xl px-3 py-3 text-center">
+                          {badgeMapping[rank] ? (
+                            <img
+                              src={badgeMapping[rank]}
+                              alt={`Place ${rank} award`}
+                              className="mx-auto h-12 w-12 object-contain drop-shadow-sm"
+                            />
+                          ) : (
+                            <span className="opacity-40" aria-label="No badge">
+                              —
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <p className="border-t border-[#232C22]/10 px-5 py-4 text-xs leading-relaxed text-[#625849] sm:px-8">
+            Ranked by best score. Ties are decided by most wins, then fewest
+            games played.
+          </p>
+        </section>
+        <p className="mt-5 text-center font-inria text-sm italic text-[#5E3827]/80">
+          Five stones. Endless possibilities. One move closer to the top.
+        </p>
       </div>
-
-      {/* Custom Theme Scrollbar CSS */}
-      <style>{`
-        .custom-leaderboard-scrollbar::-webkit-scrollbar {
-          width: 10px;
-        }
-        .custom-leaderboard-scrollbar::-webkit-scrollbar-track {
-          background: rgba(0, 0, 0, 0.05);
-          border-radius: 9999px;
-        }
-        .custom-leaderboard-scrollbar::-webkit-scrollbar-thumb {
-          background: #986255;
-          border-radius: 9999px;
-        }
-        .custom-leaderboard-scrollbar::-webkit-scrollbar-thumb:hover {
-          background: #7a4c40;
-        }
-      `}</style>
-    </div>
+    </main>
   );
 }
