@@ -1,13 +1,28 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 
 const BOARD_SIZE = 19;
 
 export default function Board({ board, lastMove, onCellClick, disabled = false }) {
   const [hover, setHover] = useState(null);
-  const cellSize = 45;
+  const containerRef = useRef(null);
+  const [cellSize, setCellSize] = useState(40);
+
+  // Dynamically calculate cell size based on container width so it's fully responsive
+  useEffect(() => {
+    function updateSize() {
+      if (containerRef.current) {
+        const width = containerRef.current.clientWidth - 80; // account for padding
+        const calculatedSize = Math.floor(width / (BOARD_SIZE - 1));
+        setCellSize(Math.max(20, Math.min(45, calculatedSize))); // clamp between 20px and 45px
+      }
+    }
+    updateSize();
+    window.addEventListener('resize', updateSize);
+    return () => window.removeEventListener('resize', updateSize);
+  }, []);
+
   const boardPixels = cellSize * (BOARD_SIZE - 1);
 
-  // Mouse position -> nearest intersection (or null)
   function getCell(e) {
     const rect = e.currentTarget.getBoundingClientRect();
     const fx = (e.clientX - rect.left) / cellSize;
@@ -50,18 +65,18 @@ export default function Board({ board, lastMove, onCellClick, disabled = false }
   }
 
   return (
-    <div className="bg-[#8a5a3a] p-12 rounded-xl shadow-2xl">
+    <div ref={containerRef} className="bg-[#8a5a3a] p-6 sm:p-10 rounded-xl shadow-2xl w-full flex justify-center overflow-x-auto">
       <div className="relative" style={{ width: boardPixels, height: boardPixels }}>
         {/* Column labels (top) */}
-        <div className="absolute -top-9 -left-1 -right-8 flex justify-between text-text-light text-xs">
+        <div className="absolute -top-7 -left-1 -right-6 flex justify-between text-text-light text-[10px] sm:text-xs">
           {Array.from({ length: BOARD_SIZE }, (_, i) => (
-            <span key={i} style={{ width: cellSize }} className="flex text-base font-semibold text-center">{i + 1}</span>
+            <span key={i} style={{ width: cellSize }} className="flex text-center font-semibold justify-center">{i + 1}</span>
           ))}
         </div>
         {/* Row labels (left) */}
-        <div className="absolute -left-9 -top-6 -bottom-4 flex flex-col justify-between text-text-light text-xs">
+        <div className="absolute -left-7 -top-5 -bottom-2 flex flex-col justify-between text-text-light text-[10px] sm:text-xs">
           {Array.from({ length: BOARD_SIZE }, (_, i) => (
-            <span key={i} style={{ height: cellSize }} className="flex text-base font-semibold items-center">{i + 1}</span>
+            <span key={i} style={{ height: cellSize }} className="flex font-semibold items-center">{i + 1}</span>
           ))}
         </div>
 
@@ -81,7 +96,7 @@ export default function Board({ board, lastMove, onCellClick, disabled = false }
             </g>
           ))}
 
-          {/* Hover highlight (not a real stone) */}
+          {/* Hover highlight */}
           {hover && !disabled && (
             <circle
               cx={hover.x * cellSize}

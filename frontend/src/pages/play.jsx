@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import Board from '../components/Board';
+import GameSetupModal from '../components/GameSetupModal'; // Make sure the path matches your components folder
 
 const SIZE = 19;
 const emptyBoard = () =>
@@ -16,6 +17,9 @@ export default function Play() {
   const [aiTime, setAiTime] = useState(null);
   const [waiting, setWaiting] = useState(true);
   const [gameOver, setGameOver] = useState(false);
+
+  // Modal State - set to true by default so it pops up when navigating here
+  const [isSetupModalOpen, setIsSetupModalOpen] = useState(true);
 
   useEffect(() => {
     const ws = new WebSocket('ws://localhost:8080');
@@ -112,66 +116,83 @@ export default function Play() {
   const thinking = status === 'AI thinking...';
 
   return (
-    <div className="relative min-h-[calc(100vh-73px)] bg-page flex items-center justify-center gap-6 p-6 overflow-x-hidden">
-      <div className="absolute inset-0 pointer-events-none select-none overflow-hidden ">
+    <div className="relative min-h-[calc(100vh-73px)] w-full bg-page flex flex-col xl:flex-row items-center justify-center gap-4 lg:gap-6 p-4 lg:p-6 overflow-x-hidden">
+      <div className="absolute inset-0 pointer-events-none select-none overflow-hidden">
         <img
           src="/backgrounds/1.png"
           alt="Leaderboard Background"
           className="w-full h-full object-cover opacity-50"
         />
       </div>
-      <LeftPanel
-        mode={mode}
-        setMode={setMode}
-        captures={captures}
-        aiTime={aiTime}
-        thinking={thinking}
-        onReset={handleReset}
+
+      {/* Game Setup Modal Popup on entry */}
+      <GameSetupModal
+        isOpen={isSetupModalOpen}
+        onClose={() => setIsSetupModalOpen(false)}
+        onStartGame={(config) => {
+          // You can pass configuration options (difficulty, stoneColor) to your backend/game state here
+          console.log("Game Config Selected:", config);
+          setIsSetupModalOpen(false);
+          handleReset();
+        }}
       />
-      <Board board={board} lastMove={lastMove} onCellClick={handleCellClick} />
-      <RightPanel mode={mode} moves={moves} status={status} />
+
+      {/* Responsive layout wrapper */}
+      <div className="relative z-10 w-full max-w-[1400px] flex flex-col xl:flex-row items-center justify-center gap-6">
+        <LeftPanel
+          mode={mode}
+          setMode={setMode}
+          captures={captures}
+          aiTime={aiTime}
+          thinking={thinking}
+          onReset={handleReset}
+        />
+        
+        <div className="flex items-center justify-center w-full max-w-[700px] overflow-auto">
+          <Board board={board} lastMove={lastMove} onCellClick={handleCellClick} />
+        </div>
+
+        <RightPanel mode={mode} moves={moves} status={status} />
+      </div>
     </div>
   );
 }
 
 function LeftPanel({ mode, setMode, captures, aiTime, thinking, onReset }) {
   return (
-    <div className="relative h-[900px] w-72 bg-card rounded-2xl p-5 flex flex-col gap-5 shadow-lg">
+    <div className="relative w-full xl:w-72 h-auto xl:h-[80vh] max-h-[850px] bg-card rounded-2xl p-4 lg:p-5 flex flex-col gap-4 shadow-lg">
       {/* Mode toggle */}
       <div className="flex bg-black/5 rounded-full p-1">
         <button
           onClick={() => setMode("local")}
-          className={`flex-1 py-2 rounded-full text-sm font-semibold transition-colors ${mode === "local" ? "bg-primary text-text-light" : "text-text/60"
-            }`}
+          className={`flex-1 py-2 rounded-full text-sm font-semibold transition-colors ${mode === "local" ? "bg-primary text-text-light" : "text-text/60"}`}
         >
           Local PvP
         </button>
         <button
           onClick={() => setMode("ai")}
-          className={`flex-1 py-2 rounded-full text-sm font-semibold transition-colors ${mode === "ai" ? "bg-primary text-text-light" : "text-text/60"
-            }`}
+          className={`flex-1 py-2 rounded-full text-sm font-semibold transition-colors ${mode === "ai" ? "bg-primary text-text-light" : "text-text/60"}`}
         >
           Vs AI
         </button>
       </div>
 
-      {/* Player 1 */}
-      <PlayerCard name="Player 1" color="black" label="Black" captures={captures.black} image="/avatars/1.png" stone="/stones/blackStone.png" />
-
-      <div className="flex items-center">
-        <div className="flex-grow border-t border-black/15"></div>
-        <span className="px-3 text-base font-semibold text-gray-500 uppercase tracking-wider">VS</span>
-        <div className="flex-grow border-t border-black/15"></div>
+      {/* Players container optimized for responsiveness */}
+      <div className="flex xl:flex-col gap-4 justify-between">
+        <PlayerCard name="Player 1" color="black" label="Black" captures={captures.black} image="/avatars/1.png" stone="/stones/blackStone.png" />
+        <div className="hidden xl:flex items-center">
+          <div className="flex-grow border-t border-black/15"></div>
+          <span className="px-3 text-base font-semibold text-gray-500 uppercase tracking-wider">VS</span>
+          <div className="flex-grow border-t border-black/15"></div>
+        </div>
+        <PlayerCard name={mode === "ai" ? "AI" : "Player 2"} color="white" label="White" captures={captures.white} image="/avatars/2.png" stone="/stones/whiteStone.png" />
       </div>
-
-      {/* Player 2 */}
-      <PlayerCard name={mode === "ai" ? "AI" : "Player 2"} color="white" label="White" captures={captures.white} image="/avatars/2.png" stone="/stones/whiteStone.png" />
 
       {/* AI timer */}
       {mode === "ai" && <AiTimer aiTime={aiTime} thinking={thinking} />}
 
       {/* Move suggestion hint */}
-      <div className="bg-black/5 rounded-xl p-4">
+      <div className="bg-black/5 rounded-xl p-3 hidden xl:block">
         <p className="font-semibold text-sm mb-1">💡 Move Suggestion</p>
         <p className="text-xs text-text/70">
           Your move suggestion is highlighted on the board.
@@ -180,7 +201,7 @@ function LeftPanel({ mode, setMode, captures, aiTime, thinking, onReset }) {
 
       <button
         onClick={onReset}
-        className="mt-auto bg-primary text-text-light py-3 rounded-full font-semibold hover:bg-primary-hover transition-colors"
+        className="w-full xl:mt-auto bg-primary text-text-light py-2.5 xl:py-3 rounded-full font-semibold hover:bg-primary-hover transition-colors"
       >
         ↻ Reset Game
       </button>
@@ -188,31 +209,24 @@ function LeftPanel({ mode, setMode, captures, aiTime, thinking, onReset }) {
   );
 }
 
-const TIMER_MAX = 1; // seconds that fill the bar completely
+const TIMER_MAX = 1;
 
 function AiTimer({ aiTime, thinking }) {
   const hasTime = aiTime !== null;
-
-  // if (hasTime && aiTime > 1) barColor = "bg-red-400";
-  // else if (hasTime && aiTime >= 0.5) barColor = "bg-yellow-400";
-
-  const percent = hasTime ? Math.min((aiTime / TIMER_MAX) * 100, 100) : 0;
-
   return (
-    <div className="bg-[#232C22]/40  text-text-black rounded-xl p-4 shadow-md">
-      <p className="text-[12px] uppercase tracking-[0.2em] opacity-70 mb-4">
+    <div className="bg-[#232C22]/40 text-text-black rounded-xl p-3 shadow-md">
+      <p className="text-[11px] uppercase tracking-[0.2em] opacity-70 mb-2">
         AI thinking time
       </p>
-
-      <div className="flex items-baseline justify-center h-12">
+      <div className="flex items-baseline justify-center h-8 xl:h-12">
         {thinking ? (
-          <span className="text-1xl font-bold animate-pulse">Thinking...</span>
+          <span className="text-lg font-bold animate-pulse">Thinking...</span>
         ) : (
           <>
-            <span className={`text-2xl font-bold ${hasTime ? "" : "opacity-40"}`}>
+            <span className={`text-xl xl:text-2xl font-bold ${hasTime ? "" : "opacity-40"}`}>
               {hasTime ? aiTime.toFixed(2) : "--"}
             </span>
-            <span className={`ml-1 text-2xl ${hasTime ? "opacity-80" : "opacity-40"}`}>s</span>
+            <span className={`ml-1 text-xl xl:text-2xl ${hasTime ? "opacity-80" : "opacity-40"}`}>s</span>
           </>
         )}
       </div>
@@ -223,10 +237,10 @@ function AiTimer({ aiTime, thinking }) {
 function PlayerCard({ name, color, label, captures, image, stone }) {
   return (
     <div className="flex items-center gap-3">
-      <div className={`w-[70px] h-[70px] rounded-full border-2 ${color === "black" ? "bg-black" : "bg-white"} border-primary/30`}>
+      <div className={`w-[55px] h-[55px] xl:w-[70px] xl:h-[70px] rounded-full border-2 ${color === "black" ? "bg-black" : "bg-white"} border-primary/30 flex-shrink-0`}>
         <img
           src={image}
-          alt={`Avatar image`}
+          alt="Avatar"
           className="w-full h-full rounded-full object-cover"
         />
       </div>
@@ -235,8 +249,8 @@ function PlayerCard({ name, color, label, captures, image, stone }) {
         <p className="text-xs text-text/60 flex items-center gap-1">
           <img
             src={stone}
-            alt={`Avatar image`}
-            className="w-5 h-5 rounded-full object-cover"
+            alt="Stone"
+            className="w-4 h-4 xl:w-5 xl:h-5 rounded-full object-cover"
           />
           {label}
         </p>
@@ -248,10 +262,10 @@ function PlayerCard({ name, color, label, captures, image, stone }) {
 
 function RightPanel({ mode, moves, status }) {
   return (
-    <div className="relative h-[900px] w-72 bg-card rounded-2xl p-5 flex flex-col gap-5 shadow-lg">
+    <div className="relative w-full xl:w-72 h-[300px] xl:h-[80vh] max-h-[850px] bg-card rounded-2xl p-4 lg:p-5 flex flex-col gap-4 shadow-lg">
       <div>
-        <h3 className="font-semibold mb-3">Game Info</h3>
-        <div className="text-sm space-y-2 text-text/80">
+        <h3 className="font-semibold mb-2">Game Info</h3>
+        <div className="text-xs xl:text-sm space-y-1.5 text-text/80">
           <div className="flex justify-between"><span>Board Size</span><span>19 × 19</span></div>
           <div className="flex justify-between"><span>Rules</span><span>Standard</span></div>
           <div className="flex justify-between"><span>Mode</span><span>{mode === "ai" ? "Vs AI" : "Local PvP"}</span></div>
@@ -259,15 +273,15 @@ function RightPanel({ mode, moves, status }) {
       </div>
 
       <div className="flex-1 overflow-y-auto">
-        <h3 className="font-semibold mb-3">Move History</h3>
-        <div className="text-sm space-y-1">
+        <h3 className="font-semibold mb-2">Move History</h3>
+        <div className="text-xs xl:text-sm space-y-1">
           {moves.map((m) => (
             <div key={m.num} className="flex items-center gap-2 text-text/80">
               <span className="w-4 text-text/40">{m.num}</span>
               <img
                 src={m.player === "black" ? "/stones/blackStone.png" : "/stones/whiteStone.png"}
                 alt={m.player}
-                className="w-5 h-5 object-contain"
+                className="w-4 h-4 xl:w-5 xl:h-5 object-contain"
               />
               <span>{m.coord}</span>
             </div>
@@ -275,9 +289,9 @@ function RightPanel({ mode, moves, status }) {
         </div>
       </div>
 
-      <div className="bg-black/5 rounded-xl p-3 flex items-center gap-2 text-sm font-medium">
-        <span className="inline-block w-3 h-3 rounded-full bg-black" />
-        {status}
+      <div className="bg-black/5 rounded-xl p-2.5 xl:p-3 flex items-center gap-2 text-xs xl:text-sm font-medium">
+        <span className="inline-block w-3 h-3 rounded-full bg-black flex-shrink-0" />
+        <span className="truncate">{status}</span>
       </div>
     </div>
   );

@@ -1,21 +1,106 @@
-import { Link } from 'react-router-dom';
+import { useState, useRef, useEffect } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { FaUserCircle, FaCog, FaSignOutAlt, FaChevronDown } from 'react-icons/fa';
 
 function Navbar() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const dropdownRef = useRef(null);
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+        setDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const handleLogout = () => {
+    setDropdownOpen(false);
+    // Simple redirect without auth checks
+    navigate('/home');
+  };
+
+  const isActive = (path) => location.pathname === path;
+
   return (
-    <nav className="bg-[#232C22]/95 text-text-light px-5 py-4">
+    <nav className="bg-[#232C22]/95 text-text-light px-5 py-4 relative z-50">
       {/* Centered container with a maximum width */}
       <div className="max-w-8xl mx-auto flex items-center justify-between">
-        <div className="flex items-center gap-2">
+        
+        {/* Left side: Logo & Title */}
+        <Link to="/home" className="flex items-center gap-2 hover:opacity-90 transition-opacity">
           <img src="/logo.png" alt="Gomoku logo" className="h-10 w-10 object-contain" />
           <span className="font-finger text-xl tracking-wide">GOMOKU</span>
+        </Link>
+
+        {/* Center/Right side: Nav Links + Profile Dropdown */}
+        <div className="flex items-center gap-12">
+          
+          {/* Nav Links */}
+          <div className="flex items-center gap-16">
+            <Link 
+              to="/home" 
+              className={`transition-colors relative pb-1 ${isActive('/home') || isActive('/') ? ' border-b-2 border-[#A85848]' : 'text-text-light/80'}`}
+            >
+              Home
+            </Link>
+            <Link 
+              to="/play" 
+              className={`transition-colors relative pb-1 ${isActive('/play') ? 'border-b-2 border-[#A85848]' : 'text-text-light/80'}`}
+            >
+              Play
+            </Link>
+            <Link 
+              to="/leaderboard" 
+              className={` transition-colors relative pb-1 ${isActive('/leaderboard') ? ' border-b-2 border-[#A85848]' : 'text-text-light/80'}`}
+            >
+              Leaderboard
+            </Link>
+          </div>
+
+          {/* User Profile Dropdown */}
+          <div className="relative" ref={dropdownRef}>
+            <button
+              onClick={() => setDropdownOpen(!dropdownOpen)}
+              className="flex items-center gap-2 bg-[#232C22] hover:bg-[#2C382C] px-3.5 py-1.5 rounded-full border border-white/10 transition-colors cursor-pointer"
+            >
+              <FaUserCircle className="text-xl text-[#E8D6BC]" />
+              <span className="font-inria text-sm font-medium">Guest</span>
+              <FaChevronDown className={`text-xs transition-transform ${dropdownOpen ? 'rotate-180' : ''}`} />
+            </button>
+
+            {/* Dropdown Menu */}
+            {dropdownOpen && (
+              <div className="absolute right-0 mt-2 w-48 bg-[#FAF0E1] text-[#2b2b22] rounded-xl shadow-xl border border-[#E3D0B9] py-2 z-50">
+                <Link
+                  to="/settings"
+                  onClick={() => setDropdownOpen(false)}
+                  className="flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-[#E8D6BC]/50 transition-colors"
+                >
+                  <FaCog className="text-[#A85848]" />
+                  <span>Settings</span>
+                </Link>
+                
+                <div className="h-[1px] bg-[#E3D0B9] my-1" />
+
+                <button
+                  onClick={handleLogout}
+                  className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-red-700 hover:bg-red-100/50 transition-colors text-left cursor-pointer"
+                >
+                  <FaSignOutAlt />
+                  <span>Logout</span>
+                </button>
+              </div>
+            )}
+          </div>
+
         </div>
 
-        <div className="flex items-center gap-16">
-          <Link to="/" className="hover:text-white   transition-colors">Home</Link>
-          <Link to="/play" className="hover:text-white   transition-colors">Play</Link>
-          <Link to="/leaderboard" className="hover:text-white   transition-colors">Leaderboard</Link>
-          <Link to="/settings" className="hover:text-white   transition-colors">Settings</Link>
-        </div>
       </div>
     </nav>
   );
