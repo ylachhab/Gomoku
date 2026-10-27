@@ -11,10 +11,26 @@ const emptyBoard = () =>
 
 export default function Play() {
   const wsRef = useRef(null);
+  const pendingGameRef = useRef(null);
   const location = useLocation();
+  const [profile, setProfile] = useState(null);
 
   // Extract mode passed from Home page via location.state (defaults to 'pvai')
   const mode = location.state?.mode || 'pvai';
+  const pvpState = location.state || {};
+  const selectedBackground = Number(location.state?.selectedBackground ?? 0);
+  const playerOneName = mode === 'pvp'
+    ? (pvpState.firstPlayerName || 'Player 1')
+    : (profile?.username || 'Player 1');
+  const playerTwoName = mode === 'pvp'
+    ? (pvpState.secondPlayerName || 'Player 2')
+    : 'AI';
+  const playerOneAvatar = mode === 'pvp'
+    ? `/avatars/${(Number(pvpState.firstSelectedAvatar ?? 0) + 1)}.png`
+    : (profile?.avatar_url || '/avatars/1.png');
+  const playerTwoAvatar = mode === 'pvp'
+    ? `/avatars/${(Number(pvpState.secondSelectedAvatar ?? 1) + 1)}.png`
+    : '/avatars/2.png';
   console.log("Current active mode:", mode);
 
   const [board, setBoard] = useState(emptyBoard);
@@ -25,10 +41,13 @@ export default function Play() {
   const [aiTime, setAiTime] = useState(null);
   const [waiting, setWaiting] = useState(true);
   const [gameOver, setGameOver] = useState(false);
-  const [profile, setProfile] = useState(null);
 
-  // Modal State - set to true by default so it pops up when navigating here
-  const [isSetupModalOpen, setIsSetupModalOpen] = useState(true);
+  // Only show the game setup modal for PvAI mode; local PvP starts immediately.
+  const [isSetupModalOpen, setIsSetupModalOpen] = useState(mode === 'pvai');
+
+  useEffect(() => {
+    setIsSetupModalOpen(mode === 'pvai');
+  }, [mode]);
 
   useEffect(() => {
     const userId = localStorage.getItem('userId');
@@ -50,6 +69,15 @@ export default function Play() {
     };
   }, []);
 
+  const startGame = (payload) => {
+    const ws = wsRef.current;
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify(payload));
+    } else {
+      pendingGameRef.current = payload;
+    }
+  };
+
   useEffect(() => {
     const ws = new WebSocket('ws://localhost:8080');
     wsRef.current = ws;
@@ -63,6 +91,14 @@ export default function Play() {
       setGameOver(false);
       setWaiting(false);
       setStatus("Next move: Black");
+    }
+
+    function queueOrSendGame() {
+      if (!pendingGameRef.current) return;
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify(pendingGameRef.current));
+        pendingGameRef.current = null;
+      }
     }
 
     function handleMove(msg) {
@@ -103,17 +139,27 @@ export default function Play() {
         const how = msg.result === 'WIN_ALIGNMENT' ? 'alignment' : 'capture';
         setGameOver(true);
         setStatus(`${msg.winner} wins by ${how}!`);
-      } else if (msg.player === 'BLACK') {
+      } else if (mode === 'pvai' && msg.player === 'BLACK') {
         setStatus('AI thinking...');
       } else {
         setWaiting(false);
-        setStatus('Next move: Black');
+        const nextPlayer = msg.player === 'BLACK' ? 'WHITE' : 'BLACK';
+        setStatus(`Next move: ${nextPlayer === 'BLACK' ? 'Black' : 'White'}`);
       }
     }
 
     ws.onopen = () => {
-      // ws.send(JSON.stringify({ type: 'new_game', mode }));
-      console.log("WebSocket connected. Waiting for modal setup configuration...");
+      console.log("WebSocket connected.");
+      queueOrSendGame();
+
+      if (mode === 'pvp') {
+        const payload = {
+          type: 'new_game',
+          mode: 'pvp',
+          humanColor: 'black',
+        };
+        startGame(payload);
+      }
     };
 
     ws.onclose = () => {
@@ -138,9 +184,18 @@ export default function Play() {
   }
 
   function handleReset() {
-    const ws = wsRef.current;
-    if (ws && ws.readyState === WebSocket.OPEN)
-      ws.send(JSON.stringify({ type: 'new_game', mode }));
+    const payload = {
+      type: 'new_game',
+      mode: mode,
+      humanColor: 'black',
+    };
+
+    if (mode === 'pvai') {
+      payload.difficulty = 'medium';
+      payload.humanColor = 'black';
+    }
+
+    startGame(payload);
   }
 
   const thinking = status === 'AI thinking...';
@@ -149,8 +204,8 @@ export default function Play() {
     <div className="relative min-h-[calc(100vh-73px)] w-full bg-page flex flex-col xl:flex-row items-center justify-center gap-4 lg:gap-6 p-4 lg:p-6 overflow-x-hidden">
       <div className="absolute inset-0 pointer-events-none select-none overflow-hidden">
         <img
-          src="/backgrounds/1.png"
-          alt="Leaderboard Background"
+          src={`/backgrounds/${selectedBackground + 1}.png`}
+          alt="Game Background"
           className="w-full h-full object-cover opacity-50"
         />
       </div>
@@ -162,27 +217,24 @@ export default function Play() {
         onStartGame={({ difficulty, stoneColor }) => {
           console.log("Game Config Selected from Modal:", { difficulty, stoneColor });
           setIsSetupModalOpen(false);
-          setWaiting(false); // <--- Enable player clicks once game starts!
+          setWaiting(false);
 
-          const ws = wsRef.current;
-          if (ws && ws.readyState === WebSocket.OPEN) {
-            const userId = localStorage.getItem('userId');
-            const token = localStorage.getItem('token');
+          const userId = localStorage.getItem('userId');
+          const token = localStorage.getItem('token');
 
-            const payload = {
-              type: 'new_game',
-              mode: mode,
-              difficulty: difficulty,
-              humanColor: stoneColor,
-            };
+          const payload = {
+            type: 'new_game',
+            mode: mode,
+            difficulty: difficulty,
+            humanColor: stoneColor,
+          };
 
-            if (userId && token) {
-              payload.userId = Number(userId);
-              payload.token = token;
-            }
-
-            ws.send(JSON.stringify(payload));
+          if (userId && token) {
+            payload.userId = Number(userId);
+            payload.token = token;
           }
+
+          startGame(payload);
         }}
       />
 
@@ -194,6 +246,10 @@ export default function Play() {
           aiTime={aiTime}
           thinking={thinking}
           profile={profile}
+          playerOneName={playerOneName}
+          playerTwoName={playerTwoName}
+          playerOneAvatar={playerOneAvatar}
+          playerTwoAvatar={playerTwoAvatar}
           onReset={handleReset}
         />
 
@@ -207,7 +263,7 @@ export default function Play() {
   );
 }
 
-function LeftPanel({ mode, captures, aiTime, thinking, profile, onReset }) {
+function LeftPanel({ mode, captures, aiTime, thinking, profile, playerOneName, playerTwoName, playerOneAvatar, playerTwoAvatar, onReset }) {
   return (
     <div className="relative w-full xl:w-72 h-auto xl:h-[80vh] max-h-[850px] bg-card rounded-2xl p-4 lg:p-5 flex flex-col gap-4 shadow-lg">
       {/* Mode Label Display */}
@@ -220,11 +276,11 @@ function LeftPanel({ mode, captures, aiTime, thinking, profile, onReset }) {
       {/* Players container optimized for responsiveness */}
       <div className="flex xl:flex-col gap-4 justify-between">
         <PlayerCard
-          name={profile?.username || "Player 1"}
+          name={playerOneName}
           color="black"
           label="Black"
           captures={captures.black}
-          image={profile?.avatar_url || "/avatars/1.png"}
+          image={playerOneAvatar}
           stone="/stones/blackStone.png"
         />
         <div className="hidden xl:flex items-center">
@@ -233,11 +289,11 @@ function LeftPanel({ mode, captures, aiTime, thinking, profile, onReset }) {
           <div className="flex-grow border-t border-black/15"></div>
         </div>
         <PlayerCard
-          name={mode === 'pvp' ? "Player 2" : "AI"}
+          name={playerTwoName}
           color="white"
           label="White"
           captures={captures.white}
-          image="/avatars/2.png"
+          image={playerTwoAvatar}
           stone="/stones/whiteStone.png"
         />
       </div>

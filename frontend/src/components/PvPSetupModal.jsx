@@ -14,9 +14,8 @@ export default function PvPSetupModal({ isOpen, onClose, onNext }) {
 
     const handleAiSubmit = (e) => {
         e.preventDefault();
-         onNext({ firstPlayerName, firstSelectedAvatar, secondPlayerName, secondSelectedAvatar }); 
-        console.log("Starting game with:", { playerName, selectedAvatar });
-        // TODO: Navigate to game or start game logic with user settings
+        onNext({ firstPlayerName, firstSelectedAvatar, secondPlayerName, secondSelectedAvatar });
+        console.log("Starting game with:", { firstPlayerName, secondPlayerName, firstSelectedAvatar, secondSelectedAvatar });
     };
 
     return (
@@ -52,16 +51,11 @@ export default function PvPSetupModal({ isOpen, onClose, onNext }) {
                             </div>
                         </div>
 
-                        <form onSubmit={handleAiSubmit} id="ai-form">
-                            {/* Name Input Field */}
+                        <form onSubmit={handleAiSubmit} id="pvp-form">
                             <div className="mb-2">
                                 <label className="font-inria block text-lg font-semibold mb-2">Player 1 Name</label>
                                 <div className="relative flex items-center">
-                                    {/* User Icon inside Input */}
-                                    
-                                       <FaUser className="absolute left-3.5 h-5 w-5 text-[#C5AE8D] pointer-events-none"/>
-                                        
-
+                                    <FaUser className="absolute left-3.5 h-5 w-5 text-[#C5AE8D] pointer-events-none"/>
                                     <input
                                         type="text"
                                         value={firstPlayerName}
@@ -72,8 +66,7 @@ export default function PvPSetupModal({ isOpen, onClose, onNext }) {
                                     />
                                 </div>
                             </div>
-                            
-                            {/* Avatar Selector */}
+
                             <div className="mb-6">
                                 <label className=" font-inria block text-lg font-semibold mb-2">Player 1 Avatar</label>
                                 <div className="flex gap-4">
@@ -96,17 +89,11 @@ export default function PvPSetupModal({ isOpen, onClose, onNext }) {
                                     ))}
                                 </div>
                             </div>
-                        </form>
-                        <form onSubmit={handleAiSubmit} id="ai-form">
-                            {/* Name Input Field */}
+
                             <div className="mb-2">
                                 <label className="font-inria block text-lg font-semibold mb-2">Player 2 Name</label>
                                 <div className="relative flex items-center">
-                                    {/* User Icon inside Input */}
-                                    
-                                       <FaUser className="absolute left-3.5 h-5 w-5 text-[#C5AE8D] pointer-events-none"/>
-                                        
-
+                                    <FaUser className="absolute left-3.5 h-5 w-5 text-[#C5AE8D] pointer-events-none"/>
                                     <input
                                         type="text"
                                         value={secondPlayerName}
@@ -118,7 +105,6 @@ export default function PvPSetupModal({ isOpen, onClose, onNext }) {
                                 </div>
                             </div>
 
-                            {/* Avatar Selector */}
                             <div className="mb-5">
                                 <label className=" font-inria block text-lg font-semibold mb-2">Player 2 Avatar</label>
                                 <div className="flex gap-4">
@@ -147,7 +133,7 @@ export default function PvPSetupModal({ isOpen, onClose, onNext }) {
                     {/* Next Button */}
                     <button
                         type="submit"
-                        form="ai-form"
+                        form="pvp-form"
                         className="w-full py-3 bg-[#232C22] text-[#F8E7CF] font-semibold rounded-2xl hover:bg-[#3e4d3e] transition-colors shadow-lg flex items-center justify-center gap-2 cursor-pointer"
                     >
                         Next &rarr;

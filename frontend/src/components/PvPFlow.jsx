@@ -1,8 +1,10 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import PvPSetupModal from './PvPSetupModal';
 import BackgroundSetupModal from './BackgroundSetupModal';
 
 export default function PvPFlow({ isOpen, onClose }) {
+  const navigate = useNavigate();
   const [step, setStep] = useState('pvp-setup'); // 'pvp-setup' | 'background'
   const [gameSettings, setGameSettings] = useState({
     firstPlayerName: '',
@@ -23,16 +25,15 @@ export default function PvPFlow({ isOpen, onClose }) {
     const finalSettings = { ...gameSettings, ...data };
     console.log('Starting Local PvP Game with:', finalSettings);
     navigate('/play', {
-    state: {
-      mode: 'pvp',
-      firstPlayerName: gameSettings.firstPlayerName || 'Player 1',
-      secondPlayerName: gameSettings.secondPlayerName || 'Player 2',
-      firstSelectedAvatar: gameSettings.firstSelectedAvatar || 0,
-      secondSelectedAvatar: gameSettings.secondSelectedAvatar || 1,
-      selectedBackground: data.selectedBackground || 0,
-    }
-  });
-    // TODO: Navigate to game route with finalSettings
+      state: {
+        mode: 'pvp',
+        firstPlayerName: gameSettings.firstPlayerName || 'Player 1',
+        secondPlayerName: gameSettings.secondPlayerName || 'Player 2',
+        firstSelectedAvatar: gameSettings.firstSelectedAvatar || 0,
+        secondSelectedAvatar: gameSettings.secondSelectedAvatar || 1,
+        selectedBackground: data.selectedBackground || 0,
+      },
+    });
     handleClose();
   };
 
