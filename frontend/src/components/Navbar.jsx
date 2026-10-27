@@ -6,7 +6,27 @@ function Navbar() {
   const location = useLocation();
   const navigate = useNavigate();
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [user, setUser] = useState(null);
   const dropdownRef = useRef(null);
+
+  // Fetch user data from backend using userId stored in localStorage
+  useEffect(() => {
+    const userId = localStorage.getItem('userId');
+
+    if (userId) {
+      fetch(`http://localhost:3001/api/users/${userId}`)
+        .then((res) => {
+          if (!res.ok) throw new Error('Failed to fetch user');
+          return res.json();
+        })
+        .then((data) => {
+          setUser(data);
+        })
+        .catch((err) => {
+          console.error('Error fetching user data:', err);
+        });
+    }
+  }, []);
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -19,10 +39,31 @@ function Navbar() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     setDropdownOpen(false);
-    // Simple redirect without auth checks
-    navigate('/home');
+    const token = localStorage.getItem('token');
+
+    try {
+      if (token) {
+        // Send request to backend to invalidate token session
+        await fetch('http://localhost:3001/api/logout', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`,
+          },
+        });
+      }
+    } catch (error) {
+      console.error('Logout error:', error);
+    } finally {
+      // Clear ONLY token and userId from browser storage
+      localStorage.removeItem('token');
+      localStorage.removeItem('userId');
+
+      // Redirect user back to auth/login page
+      navigate('/', { replace: true });
+    }
   };
 
   const isActive = (path) => location.pathname === path;
@@ -45,7 +86,7 @@ function Navbar() {
           <div className="flex items-center gap-16">
             <Link 
               to="/home" 
-              className={`transition-colors relative pb-1 ${isActive('/home') || isActive('/') ? ' border-b-2 border-[#A85848]' : 'text-text-light/80'}`}
+              className={`transition-colors relative pb-1 ${isActive('/home') ? 'border-b-2 border-[#A85848]' : 'text-text-light/80'}`}
             >
               Home
             </Link>
@@ -57,7 +98,7 @@ function Navbar() {
             </Link>
             <Link 
               to="/leaderboard" 
-              className={` transition-colors relative pb-1 ${isActive('/leaderboard') ? ' border-b-2 border-[#A85848]' : 'text-text-light/80'}`}
+              className={`transition-colors relative pb-1 ${isActive('/leaderboard') ? 'border-b-2 border-[#A85848]' : 'text-text-light/80'}`}
             >
               Leaderboard
             </Link>
@@ -69,8 +110,19 @@ function Navbar() {
               onClick={() => setDropdownOpen(!dropdownOpen)}
               className="flex items-center gap-2 bg-[#232C22] hover:bg-[#2C382C] px-3.5 py-1.5 rounded-full border border-white/10 transition-colors cursor-pointer"
             >
-              <FaUserCircle className="text-xl text-[#E8D6BC]" />
-              <span className="font-inria text-sm font-medium">Guest</span>
+              {user?.avatar_url ? (
+                <img 
+                  src={user.avatar_url} 
+                  alt="Profile Avatar" 
+                  className="h-6 w-6 rounded-full object-cover" 
+                />
+              ) : (
+                <FaUserCircle className="text-xl text-[#E8D6BC]" />
+              )}
+
+              <span className="font-inria text-sm font-medium">
+                {user?.username || 'Player'}
+              </span>
               <FaChevronDown className={`text-xs transition-transform ${dropdownOpen ? 'rotate-180' : ''}`} />
             </button>
 
