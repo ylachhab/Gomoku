@@ -1,19 +1,19 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Check } from "lucide-react";
 
 const avatars = [
-  { name: "Ronin", src: "/avatars/settings/ronin.png" },
-  { name: "Samurai", src: "/avatars/settings/samurai.png" },
-  { name: "Sakura", src: "/avatars/settings/sakura.png" },
+  { name: "Avatar 1", src: "/avatars/1.png" },
+  { name: "Avatar 2", src: "/avatars/2.png" },
+  { name: "Avatar 3", src: "/avatars/3.png" },
 ];
 
 const backgrounds = [
-  { name: "Autumn forest", src: "/backgrounds/settings/autumn.png" },
-  { name: "Bamboo grove", src: "/backgrounds/settings/bamboo.png" },
-  { name: "Fuji lake", src: "/backgrounds/settings/fuji-lake.png" },
-  { name: "Japanese garden", src: "/backgrounds/settings/japanese-garden.png" },
-  { name: "Night pagoda", src: "/backgrounds/settings/night-pagoda.png" },
-  { name: "Tea room", src: "/backgrounds/settings/tea-room.png" },
+  { name: "Background 1", src: "/backgrounds/1.png" },
+  { name: "Background 2", src: "/backgrounds/2.png" },
+  { name: "Background 3", src: "/backgrounds/3.png" },
+  { name: "Background 4", src: "/backgrounds/4.png" },
+  { name: "Background 5", src: "/backgrounds/5.png" },
+  { name: "Background 6", src: "/backgrounds/6.png" },
 ];
 
 const focusStyle =
@@ -42,23 +42,94 @@ function SelectionBadgeAvatar() {
 
 export default function Setting() {
   const [saved, setSaved] = useState({
-    avatar: avatars[0].src,
-    background: backgrounds[0].src,
+    avatar: null,
+    background: null,
   });
   const [selection, setSelection] = useState(saved);
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState(() =>
+    localStorage.getItem("userId") ? "" : "Please log in to load your settings.",
+  );
   const changed =
     selection.avatar !== saved.avatar ||
     selection.background !== saved.background;
+
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const userId = localStorage.getItem("userId");
+
+    if (!userId) {
+      return;
+    }
+
+    async function fetchUser() {
+      try {
+        const response = await fetch(`/api/users/${userId}`, {
+          signal: controller.signal,
+        });
+        const user = await response.json();
+        if (!response.ok) {
+          throw new Error(user.error || "Could not load settings.");
+        }
+        const settings = {
+          avatar: user.avatar_url || avatars[0].src,
+          background: user.background || backgrounds[0].src,
+        };
+        setSaved(settings);
+        setSelection(settings);
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          setMessage(error.message);
+        }
+      }
+    }
+
+    fetchUser();
+    return () => controller.abort();
+  }, []);
 
   function choose(field, value) {
     setSelection((current) => ({ ...current, [field]: value }));
     setMessage("");
   }
 
-  function saveSettings() {
-    setSaved({ ...selection });
-    setMessage("Changes applied.");
+  async function saveSettings() {
+    const userId = localStorage.getItem("userId");
+    const token = localStorage.getItem("token");
+
+    if (!userId || !token) {
+      setMessage("Please log in first.");
+      return;
+    }
+
+    try {
+      const response = await fetch(`/api/users/${userId}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          avatar_url: selection.avatar,
+          background: selection.background,
+        }),
+      });
+
+      const user = await response.json();
+
+      if (!response.ok) {
+        throw new Error(user.error || "Failed to update settings.");
+      }
+
+      setSaved({
+        avatar: user.avatar_url,
+        background: user.background,
+      });
+      setMessage("Settings saved.");
+      window.location.reload();
+    } catch (error) {
+      setMessage(error.message);
+    }
   }
 
   return (
