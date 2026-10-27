@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Board from '../components/Board';
 import GameSetupModal from '../components/GameSetupModal';
+import WinPopup from '../components/WinPopup';
 import { useLocation } from 'react-router-dom';
 import axios from 'axios';
 
@@ -24,9 +25,14 @@ export default function Play() {
   const mode = location.state?.mode || 'pvai';
   const pvpState = location.state || {};
   const selectedBackground = Number(location.state?.selectedBackground ?? 0);
+  const savedUsername = typeof window !== 'undefined' ? localStorage.getItem('username') : null;
+  const humanColor = (gameConfigRef.current.humanColor || 'black').toLowerCase();
+  const playerOneColor = mode === 'pvp' ? 'black' : humanColor;
+  const playerTwoColor = mode === 'pvp' ? 'white' : (humanColor === 'black' ? 'white' : 'black');
+
   const playerOneName = mode === 'pvp'
     ? (pvpState.firstPlayerName || 'Player 1')
-    : (profile?.username || 'Player 1');
+    : (profile?.username || savedUsername || 'Player 1');
   const playerTwoName = mode === 'pvp'
     ? (pvpState.secondPlayerName || 'Player 2')
     : 'AI';
@@ -46,6 +52,42 @@ export default function Play() {
   const [aiTime, setAiTime] = useState(null);
   const [waiting, setWaiting] = useState(true);
   const [gameOver, setGameOver] = useState(false);
+  const [winner, setWinner] = useState(null);
+
+  const winnerName = winner
+    ? (() => {
+      if (mode === 'pvp') {
+        return winner === 'BLACK' ? (playerOneName || 'Player 1') : (playerTwoName || 'Player 2');
+      }
+
+      const humanColor = (gameConfigRef.current.humanColor || 'black').toUpperCase();
+      return winner === humanColor
+        ? (playerOneName || savedUsername || 'Player 1')
+        : 'AI';
+    })()
+    : null;
+
+  const winnerAvatar = winner
+    ? (() => {
+      if (mode === 'pvp') {
+        return winner === 'BLACK' ? playerOneAvatar : playerTwoAvatar;
+      }
+
+      const humanColor = (gameConfigRef.current.humanColor || 'black').toUpperCase();
+      return winner === humanColor ? playerOneAvatar : playerTwoAvatar;
+    })()
+    : null;
+
+  const winnerColor = winner
+    ? (() => {
+      if (mode === 'pvp') {
+        return winner === 'BLACK' ? 'black' : 'white';
+      }
+
+      const humanColor = (gameConfigRef.current.humanColor || 'black').toUpperCase();
+      return winner === humanColor ? humanColor.toLowerCase() : (humanColor === 'BLACK' ? 'white' : 'black');
+    })()
+    : null;
 
   useEffect(() => {
     gameConfigRef.current = {
@@ -82,6 +124,8 @@ export default function Play() {
   }, []);
 
   const startGame = (payload) => {
+    setWinner(null);
+    setGameOver(false);
     const ws = wsRef.current;
     if (ws && ws.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify(payload));
@@ -101,6 +145,7 @@ export default function Play() {
       setCaptures({ black: 0, white: 0 });
       setAiTime(null);
       setGameOver(false);
+      setWinner(null);
       setWaiting(false);
       setStatus("Next move: Black");
     }
@@ -149,8 +194,20 @@ export default function Play() {
 
       if (msg.result === 'WIN_ALIGNMENT' || msg.result === 'WIN_CAPTURE') {
         const how = msg.result === 'WIN_ALIGNMENT' ? 'alignment' : 'capture';
+        const currentWinnerName = (() => {
+          if (mode === 'pvp') {
+            return msg.winner === 'BLACK' ? (playerOneName || 'Player 1') : (playerTwoName || 'Player 2');
+          }
+
+          const humanColor = (gameConfigRef.current.humanColor || 'black').toUpperCase();
+          return msg.winner === humanColor
+            ? (playerOneName || savedUsername || 'Player 1')
+            : 'AI';
+        })();
+
+        setWinner(msg.winner);
         setGameOver(true);
-        setStatus(`${msg.winner} wins by ${how}!`);
+        setStatus(`${currentWinnerName} wins by ${how}!`);
         return;
       }
 
@@ -217,6 +274,7 @@ export default function Play() {
   }
 
   function handleReset() {
+    setWinner(null);
     const payload = {
       type: 'new_game',
       mode: gameConfigRef.current.mode || mode,
@@ -275,6 +333,14 @@ export default function Play() {
         }}
       />
 
+      <WinPopup
+        winnerName={winnerName}
+        winnerAvatar={winnerAvatar}
+        winnerColor={winnerColor}
+        onPlayAgain={handleReset}
+        onClose={() => setWinner(null)}
+      />
+
       {/* Responsive layout wrapper */}
       <div className="relative z-10 w-full max-w-[1400px] flex flex-col xl:flex-row items-center justify-center gap-6">
         <LeftPanel
@@ -287,6 +353,8 @@ export default function Play() {
           playerTwoName={playerTwoName}
           playerOneAvatar={playerOneAvatar}
           playerTwoAvatar={playerTwoAvatar}
+          playerOneColor={playerOneColor}
+          playerTwoColor={playerTwoColor}
           onReset={handleReset}
         />
 
@@ -300,7 +368,7 @@ export default function Play() {
   );
 }
 
-function LeftPanel({ mode, captures, aiTime, thinking, profile, playerOneName, playerTwoName, playerOneAvatar, playerTwoAvatar, onReset }) {
+function LeftPanel({ mode, captures, aiTime, thinking, profile, playerOneName, playerTwoName, playerOneAvatar, playerTwoAvatar, playerOneColor, playerTwoColor, onReset }) {
   return (
     <div className="relative w-full xl:w-72 h-auto xl:h-[80vh] max-h-[850px] bg-card rounded-2xl p-4 lg:p-5 flex flex-col gap-4 shadow-lg">
       {/* Mode Label Display */}
@@ -314,11 +382,11 @@ function LeftPanel({ mode, captures, aiTime, thinking, profile, playerOneName, p
       <div className="flex xl:flex-col gap-4 justify-between">
         <PlayerCard
           name={playerOneName}
-          color="black"
-          label="Black"
-          captures={captures.black}
+          color={playerOneColor}
+          label={playerOneColor === 'black' ? 'Black' : 'White'}
+          captures={captures[playerOneColor] ?? 0}
           image={playerOneAvatar}
-          stone="/stones/blackStone.png"
+          stone={playerOneColor === 'black' ? '/stones/blackStone.png' : '/stones/whiteStone.png'}
         />
         <div className="hidden xl:flex items-center">
           <div className="flex-grow border-t border-black/15"></div>
@@ -327,11 +395,11 @@ function LeftPanel({ mode, captures, aiTime, thinking, profile, playerOneName, p
         </div>
         <PlayerCard
           name={playerTwoName}
-          color="white"
-          label="White"
-          captures={captures.white}
+          color={playerTwoColor}
+          label={playerTwoColor === 'black' ? 'Black' : 'White'}
+          captures={captures[playerTwoColor] ?? 0}
           image={playerTwoAvatar}
-          stone="/stones/whiteStone.png"
+          stone={playerTwoColor === 'black' ? '/stones/blackStone.png' : '/stones/whiteStone.png'}
         />
       </div>
 
