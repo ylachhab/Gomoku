@@ -29,37 +29,49 @@ export default function GameSetupModal({ isOpen, onClose, onStartGame }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1a1712]/60 backdrop-blur-sm animate-fadeIn">
       {/* Modal Container */}
-      <div className="relative w-full max-w-4xl bg-[#F4EBD0] border border-[#D5C3A5] rounded-3xl shadow-2xl overflow-hidden flex flex-col md:flex-row">
-        
+      <div className="relative w-full max-w-4xl overflow-hidden rounded-[32px] border border-[#D5C3A5] bg-[#F4EBD0] shadow-[0_30px_80px_rgba(40,25,10,0.35)] flex flex-col md:flex-row">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,_rgba(255,255,255,0.35),_transparent_34%)] pointer-events-none" />
+
         {/* Close Button */}
         <button
           onClick={onClose}
-          className="absolute top-5 right-5 z-30 text-[#736B5E] hover:text-[#2b2b22] bg-[#E3D0B9]/40 hover:bg-[#E3D0B9] p-2 rounded-full transition-colors cursor-pointer"
+          className="absolute top-5 right-5 z-30 rounded-full bg-[#E3D0B9]/60 p-2 text-[#736B5E] transition hover:bg-[#E3D0B9] hover:text-[#2b2b22] cursor-pointer"
         >
           <FaTimes className="text-sm" />
         </button>
 
         {/* Left Side: Options & Controls */}
-        <div className="w-full md:w-3/5 p-6 sm:p-8 flex flex-col justify-between z-10">
-          
+        <div className="relative z-10 w-full md:w-3/5 p-6 sm:p-8 flex flex-col justify-between">
           <div>
             {/* Header Title */}
-            <div className="flex items-center gap-2 mb-1">
-              <span className="text-xl">🌸</span>
-              <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#3E3224] tracking-wide">
+            <div className="mb-1 flex items-center gap-3">
+              <div className="h-8 w-8 overflow-hidden rounded-full border border-[#c7ad84] bg-[#f9f1d9] p-1 shadow-sm">
+                <img
+                  src="/flower.png"
+                  alt="Flower Icon"
+                  className="h-full w-full object-cover select-none pointer-events-none"
+                />
+              </div>
+              <h2 className="font-serif text-2xl sm:text-3xl font-bold tracking-wide text-[#3E3224]">
                 New Game
               </h2>
             </div>
-            <p className="text-xs sm:text-sm text-[#7A6B58] font-inria mb-6">
+            <p className="mb-6 text-xs sm:text-sm text-[#7A6B58] font-inria">
               Choose your difficulty level and stone color.
             </p>
 
             {/* Difficulty Section */}
             <div className="mb-6">
-              <div className="flex items-center gap-2 text-sm font-bold text-[#3E3224] mb-3">
-                <span>🌸</span>
+              <div className="mb-3 flex items-center gap-2 text-sm font-bold text-[#3E3224]">
+                <div className="h-5 w-5 overflow-hidden rounded-full border border-[#c7ad84] bg-[#f9f1d9] p-[2px]">
+                  <img
+                    src="/flower.png"
+                    alt="Flower Icon"
+                    className="h-full w-full object-cover select-none pointer-events-none"
+                  />
+                </div>
                 <span>Difficulty</span>
               </div>
 
@@ -67,11 +79,10 @@ export default function GameSetupModal({ isOpen, onClose, onStartGame }) {
                 {/* Easy Card */}
                 <button
                   onClick={() => setDifficulty('easy')}
-                  className={`flex flex-col items-center p-4 rounded-2xl border transition-all cursor-pointer ${
-                    difficulty === 'easy'
-                      ? 'bg-[#2B352C] text-[#FAF0E1] border-[#2B352C] shadow-md'
-                      : 'bg-[#FCF6E9] text-[#3E3224] border-[#E3D0B9] hover:bg-[#F3E7D3]'
-                  }`}
+                  className={`flex flex-col items-center p-4 rounded-2xl border transition-all cursor-pointer ${difficulty === 'easy'
+                    ? 'bg-[#2B352C] text-[#FAF0E1] border-[#2B352C] shadow-md'
+                    : 'bg-[#FCF6E9] text-[#3E3224] border-[#E3D0B9] hover:bg-[#F3E7D3]'
+                    }`}
                 >
                   <img
                     src="/modes/easy.png"
@@ -87,11 +98,10 @@ export default function GameSetupModal({ isOpen, onClose, onStartGame }) {
                 {/* Medium Card */}
                 <button
                   onClick={() => setDifficulty('medium')}
-                  className={`flex flex-col items-center p-4 rounded-2xl border transition-all cursor-pointer ${
-                    difficulty === 'medium'
-                      ? 'bg-[#2B352C] text-[#FAF0E1] border-[#2B352C] shadow-md'
-                      : 'bg-[#FCF6E9] text-[#3E3224] border-[#E3D0B9] hover:bg-[#F3E7D3]'
-                  }`}
+                  className={`flex flex-col items-center p-4 rounded-2xl border transition-all cursor-pointer ${difficulty === 'medium'
+                    ? 'bg-[#2B352C] text-[#FAF0E1] border-[#2B352C] shadow-md'
+                    : 'bg-[#FCF6E9] text-[#3E3224] border-[#E3D0B9] hover:bg-[#F3E7D3]'
+                    }`}
                 >
                   <img
                     src="/modes/medium.png"
@@ -107,11 +117,10 @@ export default function GameSetupModal({ isOpen, onClose, onStartGame }) {
                 {/* Hard Card */}
                 <button
                   onClick={() => setDifficulty('hard')}
-                  className={`flex flex-col items-center p-4 rounded-2xl border transition-all cursor-pointer ${
-                    difficulty === 'hard'
-                      ? 'bg-[#2B352C] text-[#FAF0E1] border-[#2B352C] shadow-md'
-                      : 'bg-[#FCF6E9] text-[#3E3224] border-[#E3D0B9] hover:bg-[#F3E7D3]'
-                  }`}
+                  className={`flex flex-col items-center p-4 rounded-2xl border transition-all cursor-pointer ${difficulty === 'hard'
+                    ? 'bg-[#2B352C] text-[#FAF0E1] border-[#2B352C] shadow-md'
+                    : 'bg-[#FCF6E9] text-[#3E3224] border-[#E3D0B9] hover:bg-[#F3E7D3]'
+                    }`}
                 >
                   <img
                     src="/modes/hard_.png"
@@ -128,8 +137,14 @@ export default function GameSetupModal({ isOpen, onClose, onStartGame }) {
 
             {/* Stone Color Section */}
             <div className="mb-6">
-              <div className="flex items-center gap-2 text-sm font-bold text-[#3E3224] mb-3">
-                <span>🌸</span>
+              <div className="mb-3 flex items-center gap-2 text-sm font-bold text-[#3E3224]">
+                <div className="h-5 w-5 overflow-hidden rounded-full border border-[#c7ad84] bg-[#f9f1d9] p-[2px]">
+                  <img
+                    src="/flower.png"
+                    alt="Flower Icon"
+                    className="h-full w-full object-cover select-none pointer-events-none"
+                  />
+                </div>
                 <span>Stone Color</span>
               </div>
 
@@ -137,43 +152,47 @@ export default function GameSetupModal({ isOpen, onClose, onStartGame }) {
                 {/* Black Stone Option */}
                 <button
                   onClick={() => setStoneColor('black')}
-                  className="flex flex-col items-center gap-2 cursor-pointer group"
+                  className={`flex flex-col items-center gap-2 transition-all ${stoneColor === 'black' ? 'scale-105 cursor-pointer' : 'cursor-pointer opacity-60 grayscale-[15%] hover:opacity-80'
+                    }`}
                 >
                   <div
-                    className={`w-20 h-20 rounded-full flex items-center justify-center p-1 transition-all ${
-                      stoneColor === 'black'
-                        ? 'ring-2 ring-amber-600 bg-amber-600/15'
-                        : 'border border-transparent'
-                    }`}
+                    className={`flex h-24 w-24 items-center justify-center rounded-full p-2 shadow-[0_10px_20px_rgba(0,0,0,0.18)] transition-all ${stoneColor === 'black'
+                      ? 'ring-4 ring-[#c97f66] bg-[#f2d69c]/30 shadow-[0_0_0_6px_rgba(215,177,95,0.18)]'
+                      : 'bg-[#f4e9d5] border border-[#dcc9a3]'
+                      }`}
                   >
                     <img
                       src="/stones/blackStone.png"
                       alt="Black Stone"
-                      className="w-full h-full rounded-full object-cover shadow-lg"
+                      className="h-full w-full rounded-full object-cover"
                     />
                   </div>
-                  <span className="font-serif text-xs font-semibold text-[#3E3224]">Black</span>
+                  <span className={`font-serif text-xs font-semibold ${stoneColor === 'black' ? 'text-[#2e261d]' : 'text-[#6c5f50]'}`}>
+                    Black
+                  </span>
                 </button>
 
                 {/* White Stone Option */}
                 <button
                   onClick={() => setStoneColor('white')}
-                  className="flex flex-col items-center gap-2 cursor-pointer group"
+                  className={`flex flex-col items-center gap-2 transition-all ${stoneColor === 'white' ? 'scale-105 cursor-pointer' : 'cursor-pointer opacity-60 grayscale-[15%] hover:opacity-80'
+                    }`}
                 >
                   <div
-                    className={`w-20 h-20 rounded-full flex items-center justify-center p-1 transition-all ${
-                      stoneColor === 'white'
-                        ? 'ring-2 ring-[#A85848] bg-[#A85848]/15'
-                        : 'border border-transparent'
-                    }`}
+                    className={`flex h-24 w-24 items-center justify-center rounded-full p-2 shadow-[0_10px_20px_rgba(0,0,0,0.12)] transition-all ${stoneColor === 'white'
+                      ? 'ring-4 ring-[#c97f66] bg-[#f8d7cc]/30 shadow-[0_0_0_6px_rgba(201,127,102,0.17)]'
+                      : 'bg-[#f4e9d5] border border-[#dcc9a3]'
+                      }`}
                   >
                     <img
                       src="/stones/whiteStone.png"
                       alt="White Stone"
-                      className="w-full h-full bg-primary rounded-full object-cover shadow-lg"
+                      className="h-full w-full rounded-full object-cover bg-transparent"
                     />
                   </div>
-                  <span className="font-serif text-xs font-semibold text-[#3E3224]">White</span>
+                  <span className={`font-serif text-xs font-semibold ${stoneColor === 'white' ? 'text-[#2e261d]' : 'text-[#6c5f50]'}`}>
+                    White
+                  </span>
                 </button>
               </div>
             </div>
@@ -182,11 +201,23 @@ export default function GameSetupModal({ isOpen, onClose, onStartGame }) {
           {/* Start Game Button */}
           <button
             onClick={handleStartGame}
-            className="w-full py-3.5 bg-[#2B352C] hover:bg-[#384439] text-[#FAF0E1] font-serif font-semibold text-sm rounded-full shadow-lg transition-colors flex items-center justify-center gap-2 cursor-pointer mt-2"
+            className="mt-2 flex w-full items-center justify-center gap-3 rounded-full bg-[#2B352C] py-3.5 text-sm font-serif font-semibold text-[#FAF0E1] shadow-lg transition-colors hover:bg-[#384439] cursor-pointer"
           >
-            <span>🌸</span>
+            <div className="h-5 w-5 overflow-hidden rounded-full border border-[#c7ad84] bg-[#f9f1d9] p-[2px]">
+              <img
+                src="/flower.png"
+                alt="Flower Icon"
+                className="h-full w-full object-cover select-none pointer-events-none"
+              />
+            </div>
             <span>Start Game &rarr;</span>
-            <span>🌸</span>
+            <div className="h-5 w-5 overflow-hidden rounded-full border border-[#c7ad84] bg-[#f9f1d9] p-[2px]">
+              <img
+                src="/flower.png"
+                alt="Flower Icon"
+                className="h-full w-full object-cover select-none pointer-events-none"
+              />
+            </div>
           </button>
         </div>
 

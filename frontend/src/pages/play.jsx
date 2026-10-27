@@ -41,7 +41,7 @@ export default function Play() {
     : (profile?.avatar_url || '/avatars/1.png');
   const playerTwoAvatar = mode === 'pvp'
     ? `/avatars/${(Number(pvpState.secondSelectedAvatar ?? 1) + 1)}.png`
-    : '/avatars/2.png';
+    : '/avatars/aiAvatar.png';
   console.log("Current active mode:", mode);
 
   const [board, setBoard] = useState(emptyBoard);
