@@ -1,14 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import Board from '../components/Board';
-import GameSetupModal from '../components/GameSetupModal'; // Make sure the path matches your components folder
+import GameSetupModal from '../components/GameSetupModal';
+import { useLocation } from 'react-router-dom';
+import axios from 'axios';
 
+const API_URL = import.meta.env.VITE_API_URL;
 const SIZE = 19;
 const emptyBoard = () =>
   Array.from({ length: SIZE }, () => Array(SIZE).fill(null));
 
 export default function Play() {
   const wsRef = useRef(null);
-  const [mode, setMode] = useState("ai");
+  const location = useLocation();
+
+  // Extract mode passed from Home page via location.state (defaults to 'pvai')
+  const mode = location.state?.mode || 'pvai';
+  console.log("Current active mode:", mode);
+
   const [board, setBoard] = useState(emptyBoard);
   const [lastMove, setLastMove] = useState(null);
   const [moves, setMoves] = useState([]);
@@ -17,9 +25,30 @@ export default function Play() {
   const [aiTime, setAiTime] = useState(null);
   const [waiting, setWaiting] = useState(true);
   const [gameOver, setGameOver] = useState(false);
+  const [profile, setProfile] = useState(null);
 
   // Modal State - set to true by default so it pops up when navigating here
   const [isSetupModalOpen, setIsSetupModalOpen] = useState(true);
+
+  useEffect(() => {
+    const userId = localStorage.getItem('userId');
+    if (!userId) return;
+
+    let cancelled = false;
+    axios
+      .get(`${API_URL}/api/users/${userId}`)
+      .then((res) => {
+        if (!cancelled) setProfile(res.data);
+      })
+      .catch((err) => {
+        if (err.response?.status === 404) localStorage.removeItem('userId');
+        console.error('Error fetching user data:', err);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     const ws = new WebSocket('ws://localhost:8080');
@@ -83,7 +112,8 @@ export default function Play() {
     }
 
     ws.onopen = () => {
-      ws.send(JSON.stringify({ type: 'new_game' }));
+      // ws.send(JSON.stringify({ type: 'new_game', mode }));
+      console.log("WebSocket connected. Waiting for modal setup configuration...");
     };
 
     ws.onclose = () => {
@@ -98,7 +128,7 @@ export default function Play() {
     };
 
     return () => ws.close();
-  }, []);
+  }, [mode]);
 
   function handleCellClick(x, y) {
     const ws = wsRef.current;
@@ -110,7 +140,7 @@ export default function Play() {
   function handleReset() {
     const ws = wsRef.current;
     if (ws && ws.readyState === WebSocket.OPEN)
-      ws.send(JSON.stringify({ type: 'new_game' }));
+      ws.send(JSON.stringify({ type: 'new_game', mode }));
   }
 
   const thinking = status === 'AI thinking...';
@@ -129,11 +159,30 @@ export default function Play() {
       <GameSetupModal
         isOpen={isSetupModalOpen}
         onClose={() => setIsSetupModalOpen(false)}
-        onStartGame={(config) => {
-          // You can pass configuration options (difficulty, stoneColor) to your backend/game state here
-          console.log("Game Config Selected:", config);
+        onStartGame={({ difficulty, stoneColor }) => {
+          console.log("Game Config Selected from Modal:", { difficulty, stoneColor });
           setIsSetupModalOpen(false);
-          handleReset();
+          setWaiting(false); // <--- Enable player clicks once game starts!
+
+          const ws = wsRef.current;
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            const userId = localStorage.getItem('userId');
+            const token = localStorage.getItem('token');
+
+            const payload = {
+              type: 'new_game',
+              mode: mode,
+              difficulty: difficulty,
+              humanColor: stoneColor,
+            };
+
+            if (userId && token) {
+              payload.userId = Number(userId);
+              payload.token = token;
+            }
+
+            ws.send(JSON.stringify(payload));
+          }
         }}
       />
 
@@ -141,13 +190,13 @@ export default function Play() {
       <div className="relative z-10 w-full max-w-[1400px] flex flex-col xl:flex-row items-center justify-center gap-6">
         <LeftPanel
           mode={mode}
-          setMode={setMode}
           captures={captures}
           aiTime={aiTime}
           thinking={thinking}
+          profile={profile}
           onReset={handleReset}
         />
-        
+
         <div className="flex items-center justify-center w-full max-w-[700px] overflow-auto">
           <Board board={board} lastMove={lastMove} onCellClick={handleCellClick} />
         </div>
@@ -158,38 +207,43 @@ export default function Play() {
   );
 }
 
-function LeftPanel({ mode, setMode, captures, aiTime, thinking, onReset }) {
+function LeftPanel({ mode, captures, aiTime, thinking, profile, onReset }) {
   return (
     <div className="relative w-full xl:w-72 h-auto xl:h-[80vh] max-h-[850px] bg-card rounded-2xl p-4 lg:p-5 flex flex-col gap-4 shadow-lg">
-      {/* Mode toggle */}
-      <div className="flex bg-black/5 rounded-full p-1">
-        <button
-          onClick={() => setMode("local")}
-          className={`flex-1 py-2 rounded-full text-sm font-semibold transition-colors ${mode === "local" ? "bg-primary text-text-light" : "text-text/60"}`}
-        >
-          Local PvP
-        </button>
-        <button
-          onClick={() => setMode("ai")}
-          className={`flex-1 py-2 rounded-full text-sm font-semibold transition-colors ${mode === "ai" ? "bg-primary text-text-light" : "text-text/60"}`}
-        >
-          Vs AI
-        </button>
+      {/* Mode Label Display */}
+      <div className="flex bg-black/5 rounded-full p-1 justify-center items-center">
+        <span className="py-2 text-sm font-semibold text-primary">
+          {mode === 'pvp' ? 'Local PvP' : 'VS AI'}
+        </span>
       </div>
 
       {/* Players container optimized for responsiveness */}
       <div className="flex xl:flex-col gap-4 justify-between">
-        <PlayerCard name="Player 1" color="black" label="Black" captures={captures.black} image="/avatars/1.png" stone="/stones/blackStone.png" />
+        <PlayerCard
+          name={profile?.username || "Player 1"}
+          color="black"
+          label="Black"
+          captures={captures.black}
+          image={profile?.avatar_url || "/avatars/1.png"}
+          stone="/stones/blackStone.png"
+        />
         <div className="hidden xl:flex items-center">
           <div className="flex-grow border-t border-black/15"></div>
           <span className="px-3 text-base font-semibold text-gray-500 uppercase tracking-wider">VS</span>
           <div className="flex-grow border-t border-black/15"></div>
         </div>
-        <PlayerCard name={mode === "ai" ? "AI" : "Player 2"} color="white" label="White" captures={captures.white} image="/avatars/2.png" stone="/stones/whiteStone.png" />
+        <PlayerCard
+          name={mode === 'pvp' ? "Player 2" : "AI"}
+          color="white"
+          label="White"
+          captures={captures.white}
+          image="/avatars/2.png"
+          stone="/stones/whiteStone.png"
+        />
       </div>
 
-      {/* AI timer */}
-      {mode === "ai" && <AiTimer aiTime={aiTime} thinking={thinking} />}
+      {/* AI timer (Only show if mode is pvai) */}
+      {mode === 'pvai' && <AiTimer aiTime={aiTime} thinking={thinking} />}
 
       {/* Move suggestion hint */}
       <div className="bg-black/5 rounded-xl p-3 hidden xl:block">
@@ -201,7 +255,7 @@ function LeftPanel({ mode, setMode, captures, aiTime, thinking, onReset }) {
 
       <button
         onClick={onReset}
-        className="w-full xl:mt-auto bg-primary text-text-light py-2.5 xl:py-3 rounded-full font-semibold hover:bg-primary-hover transition-colors"
+        className="w-full xl:mt-auto bg-primary text-text-light py-2.5 xl:py-3 rounded-full font-semibold hover:bg-primary-hover transition-colors cursor-pointer"
       >
         ↻ Reset Game
       </button>
@@ -268,7 +322,7 @@ function RightPanel({ mode, moves, status }) {
         <div className="text-xs xl:text-sm space-y-1.5 text-text/80">
           <div className="flex justify-between"><span>Board Size</span><span>19 × 19</span></div>
           <div className="flex justify-between"><span>Rules</span><span>Standard</span></div>
-          <div className="flex justify-between"><span>Mode</span><span>{mode === "ai" ? "Vs AI" : "Local PvP"}</span></div>
+          <div className="flex justify-between"><span>Mode</span><span>{mode === 'pvp' ? "Local PvP" : "VS AI"}</span></div>
         </div>
       </div>
 

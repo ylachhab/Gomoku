@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { FaTimes } from 'react-icons/fa';
 
-export default function GameSetupModal({ isOpen, onClose }) {
+export default function GameSetupModal({ isOpen, onClose, onStartGame }) {
   const [difficulty, setDifficulty] = useState('medium'); // 'easy' | 'medium' | 'hard'
   const [stoneColor, setStoneColor] = useState('black'); // 'black' | 'white'
 
@@ -21,6 +21,10 @@ export default function GameSetupModal({ isOpen, onClose }) {
   const handleStartGame = () => {
     console.log(`Starting game with Difficulty: ${difficulty}, Stone: ${stoneColor}`);
     // Add your game initiation logic or route navigation here
+
+    if (typeof onStartGame === 'function') {
+      onStartGame({ difficulty, stoneColor });
+    }
     onClose();
   };
 

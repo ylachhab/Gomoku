@@ -136,11 +136,13 @@ wss.on("connection", (ws) => {
     }
   }
 
-  ws.on("message", (message) => {
+ws.on("message", (message) => {
+    console.log("📥 Server received raw message:", message.toString());
     let data;
     try {
       data = JSON.parse(message.toString());
     } catch (e) {
+      console.error("❌ Failed to parse JSON:", e);
       sendError(ws, "Invalid JSON");
       return;
     }
@@ -162,7 +164,8 @@ wss.on("connection", (ws) => {
       }
       if (refuse()) return;
       toEngine(`MOVE ${x} ${y}`);
-    } else if (data.type === "new_game") {
+    } 
+    else if (data.type === "new_game") {
       const mode = data.mode;
       const humanColor = data.humanColor || "black";
       const difficulty = data.difficulty || "hard"; // game modes difficulty 

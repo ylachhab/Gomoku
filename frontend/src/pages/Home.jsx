@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import PlayVsAiFlow from '../components/PlayVsAiFlow';
 import PvPFlow from '../components/PvPFlow';
 import TopPlayersModal from '../components/TopPlayersModal';
+import { Link, useNavigate } from 'react-router-dom';
 // import AiVsAiFlow from '../components/AiVsAiFlow'; // Uncomment when ready
 
 export default function Home() {
+  const navigate = useNavigate();
   const [isAiModalOpen, setIsAiModalOpen] = useState(false);
   const [isLocalModalOpen, setIsLocalModalOpen] = useState(false);
   const [isAiVsAiModalOpen, setIsAiVsAiModalOpen] = useState(false);
@@ -45,7 +46,11 @@ export default function Home() {
             </p>
 
             <button
-              onClick={() => setIsAiModalOpen(true)}
+              // onClick={() => setIsAiModalOpen(true)}
+              
+              onClick={() =>{
+                console.log("➡️ NAVIGATING TO PLAY WITH STATE:", { mode: 'pvai' });
+                navigate('/play', { state: { mode: 'pvai' } })}}
               className="px-6 py-2.5 bg-[#e3d1b3] text-[#232C22]/85 font-semibold text-xs md:text-sm rounded-full hover:bg-[#E8D6BC] transition-colors cursor-pointer"
             >
               Play Now &rarr;
@@ -85,7 +90,7 @@ export default function Home() {
             </p>
 
             <button
-              onClick={() => setIsAiVsAiModalOpen(true)}
+              onClick={() => navigate('/play', { state: { mode: 'aivai' } })}
               className="px-6 py-2.5 bg-[#e3d1b3] text-[#A76D5E]/85 font-semibold text-xs md:text-sm rounded-full hover:bg-[#E8D6BC] transition-colors cursor-pointer"
             >
               Watch Now &rarr;
@@ -96,7 +101,7 @@ export default function Home() {
       </div>
 
       {/* 2. Render Modals */}
-      <PlayVsAiFlow isOpen={isAiModalOpen} onClose={() => setIsAiModalOpen(false)} />
+      {/* <PlayVsAiFlow isOpen={isAiModalOpen} onClose={() => setIsAiModalOpen(false)} /> */}
       <PvPFlow isOpen={isLocalModalOpen} onClose={() => setIsLocalModalOpen(false)} />
       {/* <AiVsAiFlow isOpen={isAiVsAiModalOpen} onClose={() => setIsAiVsAiModalOpen(false)} /> */}
       
