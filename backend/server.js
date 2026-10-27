@@ -48,7 +48,7 @@ wss.on("connection", (ws) => {
   // `recorded: true` at the start = nothing to record until a game begins.
   let game = {
     mode: null, humanColor: null, difficulty: null, user: null,
-    humanMoves: 0, assisted: false, recorded: true,
+    humanMoves: 0, recorded: true,
   };
   let engineAlive = true;
 
@@ -100,11 +100,10 @@ wss.on("connection", (ws) => {
     engine.stdin.write(command + "\n");
   }
 
-  // Counts the human's moves, notes suggestions, and saves the result when the
+  // Counts the human's moves and saves the result when the
   // game ends. Everything comes from the engine's replies: the browser can
   // never tell us who won.
   function trackGame(msg) {
-    if (msg.type === "suggest") game.assisted = true;
     if (msg.type !== "move" || !ACCEPTED.has(msg.result)) return;
 
     if (msg.player === game.humanColor) game.humanMoves++;
@@ -127,11 +126,10 @@ wss.on("connection", (ws) => {
         humanMoves: game.humanMoves,
         humanCapture: humanIsBlack ? black : white,
         aiCapture: humanIsBlack ? white : black,
-        assisted: game.assisted,
       });
       log(`recorded: ${game.user.username} ${result}, score ${score}`);
       if (ws.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify({ type: "game_recorded", result, score, assisted: game.assisted }));
+        ws.send(JSON.stringify({ type: "game_recorded", result, score }));
       }
     } catch (error) {
       console.error(`[#${id}] could not record the game:`, error.message);
@@ -192,7 +190,7 @@ wss.on("connection", (ws) => {
 
       game = {
         mode, humanColor: humanColor.toUpperCase(), difficulty, user,
-        humanMoves: 0, assisted: false, recorded: false,
+        humanMoves: 0, recorded: false,
       };
       toEngine(`NEW_GAME ${mode} ${humanColor} ${difficulty}`);
     } else if (data.type === "hint") {

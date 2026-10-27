@@ -7,8 +7,8 @@ function computeScore({ result, humanMoves, humanCapture }) {
 }
 
 const insertGame = db.prepare(`
-  INSERT INTO games (user_id, mode, human_color, result, human_moves, human_captures, ai_captures, assisted, score)
-  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  INSERT INTO games (user_id, mode, human_color, result, human_moves, human_captures, ai_captures, score)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 `);
 const bump = { win: "wins", loss: "losses", draw: "draws" };
 
@@ -22,7 +22,6 @@ const recordGame = db.transaction((game) => {
     game.humanMoves,
     game.humanCapture,
     game.aiCapture,
-    game.assisted ? 1 : 0,
     score,
   );
   db.prepare(

@@ -3,6 +3,7 @@ const cors = require("cors");
 
 const usersRouter = require("./routes/users");
 const loginRouter = require("./routes/login");
+const logoutRouter = require("./routes/logout");
 const leaderboardRouter = require("./routes/leaderboard");
 
 const app = express();
@@ -19,6 +20,7 @@ app.use(express.json({ limit: "16kb" }));
 // Register user routes
 app.use("/api/users", usersRouter);
 app.use("/api/login", loginRouter);
+app.use("/api/logout", logoutRouter);
 app.use("/api/leaderboard", leaderboardRouter);
 
 app.use((req, res) => {
