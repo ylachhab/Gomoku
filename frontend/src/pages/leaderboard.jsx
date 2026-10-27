@@ -32,7 +32,7 @@ export default function Leaderboard() {
   }, [retryCount]);
 
   return (
-    <main className="relative min-h-[calc(100vh-73px)] overflow-hidden bg-[#F5E6D0] px-4 py-10 text-[#232C22] sm:px-6 md:py-16">
+    <main className="relative min-h-[calc(100vh-73px)] overflow-hidden bg-[#F5E6D0] px-4 py-10 text-[#232C22]">
       <div
         className="pointer-events-none absolute inset-0 select-none"
         aria-hidden="true"
@@ -40,22 +40,22 @@ export default function Leaderboard() {
         <img
           src="/backgrounds/appBackg.png"
           alt=""
-          className="h-full w-full object-cover opacity-40"
+          className="h-full w-full object-cover opacity-80"
         />
       </div>
-      <div className="relative mx-auto w-full max-w-6xl">
-        <header className="mb-8 flex flex-col justify-between gap-6 sm:mb-10 md:flex-row md:items-end">
+      <div className="relative mx-auto w-full max-w-5xl">
+        <header className="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-end">
           <div className="max-w-2xl">
-            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#82463C]/20 bg-[#F8E7CF]/80 px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-[#82463C]">
+            <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-[#82463C]/20 bg-[#F8E7CF]/80 px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-[#82463C]">
               <Trophy size={14} aria-hidden="true" /> The best on the board
             </div>
             <h1 className="font-inria text-4xl font-bold tracking-tight sm:text-5xl md:text-6xl">
               Leaderboard
             </h1>
-            <p className="mt-4 font-inria text-xl text-[#5E3827] sm:text-2xl">
+            <p className="mt-2 font-inria text-xl text-[#5E3827] sm:text-2xl">
               Every move counts.
             </p>
-            <p className="mt-2 max-w-lg text-sm leading-relaxed text-[#625849] sm:text-base">
+            <p className="mt-1 max-w-lg text-sm leading-relaxed text-[#625849] sm:text-base">
               Play smart, challenge the AI, and climb the ranks. See how your
               best score stacks up against the Gomoku community.
             </p>
@@ -72,7 +72,7 @@ export default function Leaderboard() {
           aria-labelledby="rankings-title"
           className="overflow-hidden rounded-3xl border border-white/60 bg-[#FCF1E0]/95 shadow-xl backdrop-blur-md"
         >
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#232C22]/10 px-5 py-5 sm:px-8 sm:py-6">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#232C22]/10 px-5 py-5">
             <div className="flex items-center gap-3">
               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#232C22] text-[#F8E7CF]">
                 <Bot size={23} aria-hidden="true" />
@@ -148,7 +148,6 @@ export default function Leaderboard() {
               role="region"
               aria-label="Player rankings, scroll to see all results"
               className="custom-scrollbar max-h-[560px] overflow-auto px-3 pb-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#82463C] sm:px-5"
-              // className="max-h-[560px] overflow-auto  px-3 pb-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#82463C] sm:px-5"
             >
               <table className="w-full min-w-[540px] border-separate border-spacing-y-2 text-left">
                 <caption className="sr-only">
@@ -245,7 +244,7 @@ export default function Leaderboard() {
             games played.
           </p>
         </section>
-        <p className="mt-5 text-center font-inria text-sm italic text-[#5E3827]/80">
+        <p className="mt-5 text-center font-inria font-semibold text-sm italic text-[#5E3827]/80">
           Five stones. Endless possibilities. One move closer to the top.
         </p>
       </div>

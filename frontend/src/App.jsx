@@ -5,6 +5,7 @@ import { Routes, Route } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Home from './pages/Home';
 import Leaderboard from './pages/leaderboard'
+import Setting from './pages/Settings'
 import Play from './pages/play';
 
 function App() {
@@ -17,6 +18,7 @@ function App() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/leaderboard" element={<Leaderboard />} />
+        <Route path="/settings" element={<Setting />} />
         <Route path="/play" element={<Play />} />
 
       </Routes>
