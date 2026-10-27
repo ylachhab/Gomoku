@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <vector>
 #include <cstdlib>
+#include <random>
 
 
 static const int WIN_SCORE = 100000000;
@@ -570,10 +571,21 @@ std::pair<int, int> AI::findBestAIMove()
             return {m.x, m.y};
     }
 
+    if (easyMode)
+    {
+        std::mt19937 rng(
+            std::chrono::steady_clock::now().time_since_epoch().count() ^
+            (static_cast<uint32_t>(rules.getPlacedStones().size()) * 131071u));
+        const size_t limit = std::min<size_t>(5, candidates.size());
+        std::vector<Move> easyPool(candidates.begin(), candidates.begin() + limit);
+        std::shuffle(easyPool.begin(), easyPool.end(), rng);
+        return {easyPool[0].x, easyPool[0].y};
+    }
+
     std::pair<int, int> bestMoveOverall = {candidates[0].x, candidates[0].y};
     int reachedDepth = 0;
 
-    for (int depth = 1; depth <= 20; depth++)
+    for (int depth = 1; depth <= maxDepth; depth++)
     {
         iterDepth = depth;
         int bestScore = -INF;
@@ -612,10 +624,26 @@ std::pair<int, int> AI::findBestAIMove()
 }
 
 
-bool AI::setDifficulty(const std::string& level){
-    if (level == "easy")        { timeLimit = 0.05; }
-    else if (level == "medium") { timeLimit = 0.20; }
-    else if (level == "hard")   { timeLimit = 0.45; }
+bool AI::setDifficulty(const std::string& level)
+{
+    if (level == "easy")
+    {
+        timeLimit = 0.05;
+        maxDepth = 2;
+        easyMode = true;
+    }
+    else if (level == "medium")
+    {
+        timeLimit = 0.20;
+        maxDepth = 5;
+        easyMode = false;
+    }
+    else if (level == "hard")
+    {
+        timeLimit = 0.45;
+        maxDepth = 20;
+        easyMode = false;
+    }
     else
         return false;
     return true;

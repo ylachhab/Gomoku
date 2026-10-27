@@ -42,7 +42,8 @@ class AI {
     mutable int killers[MAX_PLY][2][2] = {};      // [ply][slot][x,y]
     std::vector<std::pair<int,int>> oppHistory;   // the opponent's last moves
     double timeLimit = 0.45;
-
+    int maxDepth = 20;
+    bool easyMode = false;
   public:
     AI(Rules& r, Cell color) : rules(r), aiColor(color), table(TT_SIZE) {};
     std::vector<std::pair<int,int>> generateCandidates(int radius) const;

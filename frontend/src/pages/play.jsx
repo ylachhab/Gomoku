@@ -12,6 +12,11 @@ const emptyBoard = () =>
 export default function Play() {
   const wsRef = useRef(null);
   const pendingGameRef = useRef(null);
+  const gameConfigRef = useRef({
+    mode: 'pvai',
+    difficulty: 'medium',
+    humanColor: 'black',
+  });
   const location = useLocation();
   const [profile, setProfile] = useState(null);
 
@@ -41,6 +46,13 @@ export default function Play() {
   const [aiTime, setAiTime] = useState(null);
   const [waiting, setWaiting] = useState(true);
   const [gameOver, setGameOver] = useState(false);
+
+  useEffect(() => {
+    gameConfigRef.current = {
+      ...gameConfigRef.current,
+      mode,
+    };
+  }, [mode]);
 
   // Only show the game setup modal for PvAI mode; local PvP starts immediately.
   const [isSetupModalOpen, setIsSetupModalOpen] = useState(mode === 'pvai');
@@ -139,13 +151,34 @@ export default function Play() {
         const how = msg.result === 'WIN_ALIGNMENT' ? 'alignment' : 'capture';
         setGameOver(true);
         setStatus(`${msg.winner} wins by ${how}!`);
-      } else if (mode === 'pvai' && msg.player === 'BLACK') {
-        setStatus('AI thinking...');
-      } else {
-        setWaiting(false);
-        const nextPlayer = msg.player === 'BLACK' ? 'WHITE' : 'BLACK';
-        setStatus(`Next move: ${nextPlayer === 'BLACK' ? 'Black' : 'White'}`);
+        return;
       }
+
+      if (mode === 'pvai') {
+        const humanColor = (gameConfigRef.current.humanColor || 'black').toUpperCase();
+        const aiColor = humanColor === 'BLACK' ? 'WHITE' : 'BLACK';
+
+        if (msg.player === humanColor) {
+          setWaiting(true);
+          setStatus('AI thinking...');
+          return;
+        }
+
+        if (msg.player === aiColor) {
+          const nextPlayer = msg.player === 'BLACK' ? 'WHITE' : 'BLACK';
+          setWaiting(false);
+          setStatus(
+            nextPlayer === humanColor
+              ? 'Your turn'
+              : `Next move: ${nextPlayer === 'BLACK' ? 'Black' : 'White'}`
+          );
+          return;
+        }
+      }
+
+      setWaiting(false);
+      const nextPlayer = msg.player === 'BLACK' ? 'WHITE' : 'BLACK';
+      setStatus(`Next move: ${nextPlayer === 'BLACK' ? 'Black' : 'White'}`);
     }
 
     ws.onopen = () => {
@@ -186,13 +219,12 @@ export default function Play() {
   function handleReset() {
     const payload = {
       type: 'new_game',
-      mode: mode,
-      humanColor: 'black',
+      mode: gameConfigRef.current.mode || mode,
+      humanColor: (gameConfigRef.current.humanColor || 'black').toLowerCase(),
     };
 
-    if (mode === 'pvai') {
-      payload.difficulty = 'medium';
-      payload.humanColor = 'black';
+    if (payload.mode === 'pvai') {
+      payload.difficulty = gameConfigRef.current.difficulty || 'medium';
     }
 
     startGame(payload);
@@ -216,6 +248,11 @@ export default function Play() {
         onClose={() => setIsSetupModalOpen(false)}
         onStartGame={({ difficulty, stoneColor }) => {
           console.log("Game Config Selected from Modal:", { difficulty, stoneColor });
+          gameConfigRef.current = {
+            mode,
+            difficulty,
+            humanColor: stoneColor,
+          };
           setIsSetupModalOpen(false);
           setWaiting(false);
 
