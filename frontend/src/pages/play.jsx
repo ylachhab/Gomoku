@@ -2,29 +2,34 @@ import { useEffect, useRef, useState } from 'react';
 import Board from '../components/Board';
 import GameSetupModal from '../components/GameSetupModal';
 import WinPopup from '../components/WinPopup';
-import { useLocation } from 'react-router-dom';
+import { useBlocker, useLocation } from 'react-router-dom';
 import axios from 'axios';
+import { FaLightbulb } from 'react-icons/fa';
 
 const API_URL = import.meta.env.VITE_API_URL;
 const SIZE = 19;
+const LEGAL_MOVE_RESULTS = new Set(['OK', 'WIN_ALIGNMENT', 'WIN_CAPTURE']);
 const emptyBoard = () =>
   Array.from({ length: SIZE }, () => Array(SIZE).fill(null));
 
 export default function Play() {
   const wsRef = useRef(null);
+  const placeSoundRef = useRef(null);
   const pendingGameRef = useRef(null);
   const gameConfigRef = useRef({
     mode: 'pvai',
-    difficulty: 'medium',
+    difficulty: 'Hard',
     humanColor: 'black',
   });
   const location = useLocation();
   const [profile, setProfile] = useState(null);
 
-  // Extract mode passed from Home page via location.state (defaults to 'pvai')
   const mode = location.state?.mode || 'pvai';
   const pvpState = location.state || {};
   const selectedBackground = Number(location.state?.selectedBackground ?? 0);
+  const gameBackground = mode === 'pvai'
+    ? (profile?.background || '/backgrounds/1.png')
+    : `/backgrounds/${selectedBackground + 1}.png`;
   const savedUsername = typeof window !== 'undefined' ? localStorage.getItem('username') : null;
   const humanColor = (gameConfigRef.current.humanColor || 'black').toLowerCase();
   const playerOneColor = mode === 'pvp' ? 'black' : humanColor;
@@ -32,13 +37,19 @@ export default function Play() {
 
   const playerOneName = mode === 'pvp'
     ? (pvpState.firstPlayerName || 'Player 1')
-    : (profile?.username || savedUsername || 'Player 1');
+    : mode === 'aivai'
+      ? 'AI (Black)'
+      : (profile?.username || savedUsername || 'Player 1');
   const playerTwoName = mode === 'pvp'
     ? (pvpState.secondPlayerName || 'Player 2')
-    : 'AI';
+    : mode === 'aivai'
+      ? 'AI (White)'
+      : 'AI';
   const playerOneAvatar = mode === 'pvp'
     ? `/avatars/${(Number(pvpState.firstSelectedAvatar ?? 0) + 1)}.png`
-    : (profile?.avatar_url || '/avatars/1.png');
+    : mode === 'aivai'
+      ? '/avatars/aiAvatar.png'
+      : (profile?.avatar_url || '/avatars/1.png');
   const playerTwoAvatar = mode === 'pvp'
     ? `/avatars/${(Number(pvpState.secondSelectedAvatar ?? 1) + 1)}.png`
     : '/avatars/aiAvatar.png';
@@ -46,6 +57,8 @@ export default function Play() {
 
   const [board, setBoard] = useState(emptyBoard);
   const [lastMove, setLastMove] = useState(null);
+  const [hintMove, setHintMove] = useState(null);
+  const [hintLoading, setHintLoading] = useState(false);
   const [moves, setMoves] = useState([]);
   const [captures, setCaptures] = useState({ black: 0, white: 0 });
   const [status, setStatus] = useState("Connecting...");
@@ -53,11 +66,40 @@ export default function Play() {
   const [waiting, setWaiting] = useState(true);
   const [gameOver, setGameOver] = useState(false);
   const [winner, setWinner] = useState(null);
+  const [gameStarted, setGameStarted] = useState(false);
+  const [socketGeneration, setSocketGeneration] = useState(0);
+  const blocker = useBlocker(gameStarted && !gameOver);
+
+  useEffect(() => {
+    if (!gameStarted || gameOver) return undefined;
+
+    const confirmBeforeUnload = (event) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+
+    window.addEventListener('beforeunload', confirmBeforeUnload);
+    return () => window.removeEventListener('beforeunload', confirmBeforeUnload);
+  }, [gameStarted, gameOver]);
+
+  useEffect(() => {
+    const sound = new Audio('/sounds/stone-place.mp3');
+    sound.preload = 'auto';
+    placeSoundRef.current = sound;
+
+    return () => {
+      sound.pause();
+      placeSoundRef.current = null;
+    };
+  }, []);
 
   const winnerName = winner
     ? (() => {
       if (mode === 'pvp') {
         return winner === 'BLACK' ? (playerOneName || 'Player 1') : (playerTwoName || 'Player 2');
+      }
+      if (mode === 'aivai') {
+        return winner === 'BLACK' ? 'AI (Black)' : 'AI (White)';
       }
 
       const humanColor = (gameConfigRef.current.humanColor || 'black').toUpperCase();
@@ -72,6 +114,7 @@ export default function Play() {
       if (mode === 'pvp') {
         return winner === 'BLACK' ? playerOneAvatar : playerTwoAvatar;
       }
+      if (mode === 'aivai') return '/avatars/aiAvatar.png';
 
       const humanColor = (gameConfigRef.current.humanColor || 'black').toUpperCase();
       return winner === humanColor ? playerOneAvatar : playerTwoAvatar;
@@ -83,6 +126,7 @@ export default function Play() {
       if (mode === 'pvp') {
         return winner === 'BLACK' ? 'black' : 'white';
       }
+      if (mode === 'aivai') return winner === 'BLACK' ? 'black' : 'white';
 
       const humanColor = (gameConfigRef.current.humanColor || 'black').toUpperCase();
       return winner === humanColor ? humanColor.toLowerCase() : (humanColor === 'BLACK' ? 'white' : 'black');
@@ -126,6 +170,8 @@ export default function Play() {
   const startGame = (payload) => {
     setWinner(null);
     setGameOver(false);
+    setHintMove(null);
+    setHintLoading(false);
     const ws = wsRef.current;
     if (ws && ws.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify(payload));
@@ -139,15 +185,18 @@ export default function Play() {
     wsRef.current = ws;
 
     function resetLocal() {
+      setGameStarted(true);
       setBoard(emptyBoard());
       setLastMove(null);
+      setHintMove(null);
+      setHintLoading(false);
       setMoves([]);
       setCaptures({ black: 0, white: 0 });
       setAiTime(null);
       setGameOver(false);
       setWinner(null);
-      setWaiting(false);
-      setStatus("Next move: Black");
+      setWaiting(mode === 'aivai');
+      setStatus(mode === 'aivai' ? 'AI Black thinking...' : 'Next move: Black');
     }
 
     function queueOrSendGame() {
@@ -159,14 +208,22 @@ export default function Play() {
     }
 
     function handleMove(msg) {
-      if (msg.result === 'OCCUPIED' || msg.result === 'DOUBLE_THREE') {
-        setStatus(
-          msg.result === 'OCCUPIED'
-            ? 'Illegal move: occupied'
-            : 'Illegal move: double-three'
-        );
+      if (!LEGAL_MOVE_RESULTS.has(msg.result)) {
+        const rejectionMessages = {
+          OCCUPIED: 'Illegal move: that intersection is already occupied',
+          DOUBLE_THREE: 'Illegal move: double-three is not allowed',
+        };
+        setStatus(rejectionMessages[msg.result] || `Illegal move: ${msg.result || 'move rejected'}`);
         setWaiting(false);
         return;
+      }
+
+      setHintMove(null);
+      setHintLoading(false);
+      const placeSound = placeSoundRef.current;
+      if (placeSound) {
+        placeSound.currentTime = 0;
+        placeSound.play().catch(() => {});
       }
 
       setBoard((prev) => {
@@ -233,6 +290,13 @@ export default function Play() {
         }
       }
 
+      if (mode === 'aivai') {
+        const nextPlayer = msg.player === 'BLACK' ? 'White' : 'Black';
+        setWaiting(true);
+        setStatus(`AI ${nextPlayer} thinking...`);
+        return;
+      }
+
       setWaiting(false);
       const nextPlayer = msg.player === 'BLACK' ? 'WHITE' : 'BLACK';
       setStatus(`Next move: ${nextPlayer === 'BLACK' ? 'Black' : 'White'}`);
@@ -242,12 +306,13 @@ export default function Play() {
       console.log("WebSocket connected.");
       queueOrSendGame();
 
-      if (mode === 'pvp') {
+      if (mode === 'pvp' || mode === 'aivai') {
         const payload = {
           type: 'new_game',
-          mode: 'pvp',
+          mode,
           humanColor: 'black',
         };
+        if (mode === 'aivai') payload.difficulty = 'hard';
         startGame(payload);
       }
     };
@@ -255,34 +320,64 @@ export default function Play() {
     ws.onclose = () => {
       setStatus('Disconnected from server');
       setWaiting(true);
+      setHintLoading(false);
     };
 
     ws.onmessage = (event) => {
       const msg = JSON.parse(event.data);
       if (msg.type === 'new_game') return resetLocal();
+      if (msg.type === 'suggest') {
+        if (Number.isInteger(msg.x) && Number.isInteger(msg.y) && msg.x >= 0 && msg.x < SIZE && msg.y >= 0 && msg.y < SIZE) {
+          setHintMove({ x: msg.x, y: msg.y });
+        }
+        setHintLoading(false);
+        return;
+      }
+      if (msg.type === 'error') {
+        setStatus(`Error: ${msg.message || 'move rejected'}`);
+        setWaiting(false);
+        setHintLoading(false);
+        return;
+      }
       if (msg.type === 'move') handleMove(msg);
     };
 
     return () => ws.close();
-  }, [mode]);
+  }, [mode, socketGeneration]);
 
   function handleCellClick(x, y) {
     const ws = wsRef.current;
-    if (gameOver || waiting || !ws || ws.readyState !== WebSocket.OPEN) return;
+    if (mode === 'aivai' || gameOver || waiting || !ws || ws.readyState !== WebSocket.OPEN) return;
     setWaiting(true);
     ws.send(JSON.stringify({ type: 'move', x, y }));
   }
 
+  function handleHintRequest() {
+    const ws = wsRef.current;
+    if (mode === 'aivai' || gameOver || waiting || !ws || ws.readyState !== WebSocket.OPEN) return;
+    setHintMove(null);
+    setHintLoading(true);
+    ws.send(JSON.stringify({ type: 'hint' }));
+  }
+
   function handleReset() {
     setWinner(null);
+    if (mode === 'aivai') {
+      pendingGameRef.current = null;
+      setWaiting(true);
+      setStatus('Restarting AI match...');
+      setSocketGeneration((generation) => generation + 1);
+      return;
+    }
+
     const payload = {
       type: 'new_game',
       mode: gameConfigRef.current.mode || mode,
       humanColor: (gameConfigRef.current.humanColor || 'black').toLowerCase(),
     };
 
-    if (payload.mode === 'pvai') {
-      payload.difficulty = gameConfigRef.current.difficulty || 'medium';
+    if (payload.mode === 'pvai' || payload.mode === 'aivai') {
+      payload.difficulty = gameConfigRef.current.difficulty || 'hard';
     }
 
     startGame(payload);
@@ -294,7 +389,7 @@ export default function Play() {
     <div className="relative min-h-[calc(100vh-73px)] w-full bg-page flex flex-col xl:flex-row items-center justify-center gap-4 lg:gap-6 p-4 lg:p-6 overflow-x-hidden">
       <div className="absolute inset-0 pointer-events-none select-none overflow-hidden">
         <img
-          src={`/backgrounds/${selectedBackground + 1}.png`}
+          src={gameBackground}
           alt="Game Background"
           className="w-full h-full object-cover opacity-50"
         />
@@ -337,9 +432,45 @@ export default function Play() {
         winnerName={winnerName}
         winnerAvatar={winnerAvatar}
         winnerColor={winnerColor}
+        mode={mode}
         onPlayAgain={handleReset}
         onClose={() => setWinner(null)}
       />
+
+      {blocker.state === 'blocked' && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#1b1a18]/60 px-4 backdrop-blur-sm">
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="leave-game-title"
+            aria-describedby="leave-game-description"
+            className="w-full max-w-sm rounded-2xl border border-[#D5C3A5] bg-[#F4EBD0] p-6 text-center shadow-[0_24px_70px_rgba(0,0,0,0.35)]"
+          >
+            <h2 id="leave-game-title" className="font-serif text-xl font-bold text-[#3E3224]">
+              Leave this game?
+            </h2>
+            <p id="leave-game-description" className="mt-2 text-sm text-[#6F5E49]">
+              Leaving now will end your current match.
+            </p>
+            <div className="mt-6 flex gap-3">
+              <button
+                type="button"
+                onClick={() => blocker.reset()}
+                className="flex-1 rounded-full border border-[#BDA982] bg-[#FBF4E4] px-4 py-2.5 text-sm font-semibold text-[#3E3224] transition hover:bg-[#EFE2C8]"
+              >
+                Stay in game
+              </button>
+              <button
+                type="button"
+                onClick={() => blocker.proceed()}
+                className="flex-1 rounded-full bg-[#2B352C] px-4 py-2.5 text-sm font-semibold text-[#FAF0E1] transition hover:bg-[#384439]"
+              >
+                Leave game
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Responsive layout wrapper */}
       <div className="relative z-10 w-full max-w-[1400px] flex flex-col xl:flex-row items-center justify-center gap-6">
@@ -356,10 +487,14 @@ export default function Play() {
           playerOneColor={playerOneColor}
           playerTwoColor={playerTwoColor}
           onReset={handleReset}
+          onHint={handleHintRequest}
+          hintMove={hintMove}
+          hintLoading={hintLoading}
+          hintDisabled={waiting || gameOver}
         />
 
         <div className="flex items-center justify-center w-full max-w-[700px] overflow-auto">
-          <Board board={board} lastMove={lastMove} onCellClick={handleCellClick} />
+          <Board board={board} lastMove={lastMove} hintMove={hintMove} onCellClick={handleCellClick} />
         </div>
 
         <RightPanel mode={mode} moves={moves} status={status} />
@@ -368,13 +503,13 @@ export default function Play() {
   );
 }
 
-function LeftPanel({ mode, captures, aiTime, thinking, profile, playerOneName, playerTwoName, playerOneAvatar, playerTwoAvatar, playerOneColor, playerTwoColor, onReset }) {
+function LeftPanel({ mode, captures, aiTime, thinking, profile, playerOneName, playerTwoName, playerOneAvatar, playerTwoAvatar, playerOneColor, playerTwoColor, onReset, onHint, hintMove, hintLoading, hintDisabled }) {
   return (
     <div className="relative w-full xl:w-72 h-auto xl:h-[80vh] max-h-[850px] bg-card rounded-2xl p-4 lg:p-5 flex flex-col gap-4 shadow-lg">
       {/* Mode Label Display */}
       <div className="flex bg-black/5 rounded-full p-1 justify-center items-center">
         <span className="py-2 text-sm font-semibold text-primary">
-          {mode === 'pvp' ? 'Local PvP' : 'VS AI'}
+          {mode === 'pvp' ? 'Local PvP' : mode === 'aivai' ? 'AI vs AI' : 'VS AI'}
         </span>
       </div>
 
@@ -407,12 +542,40 @@ function LeftPanel({ mode, captures, aiTime, thinking, profile, playerOneName, p
       {mode === 'pvai' && <AiTimer aiTime={aiTime} thinking={thinking} />}
 
       {/* Move suggestion hint */}
-      <div className="bg-black/5 rounded-xl p-3 hidden xl:block">
-        <p className="font-semibold text-sm mb-1">💡 Move Suggestion</p>
-        <p className="text-xs text-text/70">
-          Your move suggestion is highlighted on the board.
-        </p>
-      </div>
+      {mode !== 'aivai' && (
+        <div className="relative w-full overflow-hidden rounded-xl border border-[#D5C3A5] bg-[#F4EBD0] p-3 shadow-[inset_0_0_0_2px_rgba(181,140,94,0.12)]">
+          <div className="flex items-center gap-2 text-[#3E3224]">
+            <FaLightbulb aria-hidden="true" className="shrink-0 text-lg text-[#9A7542]" />
+            <h3 className="font-serif text-base font-bold">Move Suggestion</h3>
+          </div>
+          <p className="ml-7 mt-1 text-xs leading-relaxed text-[#6F5E49]">
+            {hintMove
+              ? 'Your move suggestion is highlighted on the board.'
+              : 'Click Hint to get a suggestion.'}
+          </p>
+          <button
+            type="button"
+            onClick={onHint}
+            disabled={hintDisabled || hintLoading}
+            aria-label={hintMove ? 'Get another move suggestion' : 'Get a move suggestion'}
+            className="group relative ml-auto mt-1 block aspect-[3.2/1] w-full max-w-[132px] overflow-hidden rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <img
+              src="/Hint_Button.png"
+              alt=""
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 h-full w-full object-contain transition-[filter] duration-150 group-hover:brightness-105 group-active:brightness-95"
+            />
+          </button>
+          <p className="min-h-5 pt-1 text-center text-xs text-[#6F5E49]" aria-live="polite">
+            {hintLoading
+              ? 'Finding a move...'
+              : hintMove
+                ? `Suggested move: ${hintMove.x + 1}, ${hintMove.y + 1}`
+                : ''}
+          </p>
+        </div>
+      )}
 
       <button
         onClick={onReset}
@@ -476,6 +639,8 @@ function PlayerCard({ name, color, label, captures, image, stone }) {
 }
 
 function RightPanel({ mode, moves, status }) {
+  const isAlert = status.startsWith('Illegal move:') || status.startsWith('Error:');
+
   return (
     <div className="relative w-full xl:w-72 h-[300px] xl:h-[80vh] max-h-[850px] bg-card rounded-2xl p-4 lg:p-5 flex flex-col gap-4 shadow-lg">
       <div>
@@ -504,8 +669,12 @@ function RightPanel({ mode, moves, status }) {
         </div>
       </div>
 
-      <div className="bg-black/5 rounded-xl p-2.5 xl:p-3 flex items-center gap-2 text-xs xl:text-sm font-medium">
-        <span className="inline-block w-3 h-3 rounded-full bg-black flex-shrink-0" />
+      <div
+        role={isAlert ? 'alert' : 'status'}
+        aria-live={isAlert ? 'assertive' : 'polite'}
+        className={`${isAlert ? 'bg-red-100 text-red-900 border border-red-300' : 'bg-black/5'} rounded-xl p-2.5 xl:p-3 flex items-center gap-2 text-xs xl:text-sm font-medium`}
+      >
+        <span className={`inline-block w-3 h-3 rounded-full flex-shrink-0 ${isAlert ? 'bg-red-600' : 'bg-black'}`} />
         <span className="truncate">{status}</span>
       </div>
     </div>

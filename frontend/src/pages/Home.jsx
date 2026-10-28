@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import PlayVsAiFlow from '../components/PlayVsAiFlow';
+// import PlayVsAiFlow from '../components/PlayVsAiFlow';
 import PvPFlow from '../components/PvPFlow';
 import TopPlayersModal from '../components/TopPlayersModal';
 import { Link, useNavigate } from 'react-router-dom';
@@ -112,7 +112,7 @@ export default function Home() {
       />
 
       {/* 3. Bottom Wave Section & Leaderboard Links */}
-      <div className="absolute font-arya bottom-0 left-0 right-0 w-full leading-none z-20 pointer-events-none">
+      <div className="fixed font-arya bottom-0 left-0 right-0 w-full leading-none z-20 pointer-events-none">
         <div className="absolute bottom-8 md:bottom-12 left-0 right-0 z-30 flex justify-center items-center gap-5 text-text-light text-sm md:text-base font-medium px-4 pointer-events-auto">
           <button
             onClick={() => setIsTopPlayersOpen(true)}

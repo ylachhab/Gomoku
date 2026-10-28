@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 
 const BOARD_SIZE = 19;
 
-export default function Board({ board, lastMove, onCellClick, disabled = false }) {
+export default function Board({ board, lastMove, hintMove, onCellClick, disabled = false }) {
   const [hover, setHover] = useState(null);
   const containerRef = useRef(null);
   const [cellSize, setCellSize] = useState(40);
@@ -68,7 +68,7 @@ export default function Board({ board, lastMove, onCellClick, disabled = false }
     <div ref={containerRef} className="bg-[#8a5a3a] p-6 sm:p-10 rounded-xl shadow-2xl w-full flex justify-center overflow-x-auto">
       <div className="relative" style={{ width: boardPixels, height: boardPixels }}>
         {/* Column labels (top) */}
-        <div className="absolute -top-7 -left-1 -right-6 flex justify-between text-text-light text-[10px] sm:text-xs">
+        <div className="absolute -top-7 -left-4 -right-4 flex justify-between text-text-light text-[10px] sm:text-xs">
           {Array.from({ length: BOARD_SIZE }, (_, i) => (
             <span key={i} style={{ width: cellSize }} className="flex text-center font-semibold justify-center">{i + 1}</span>
           ))}
@@ -108,6 +108,17 @@ export default function Board({ board, lastMove, onCellClick, disabled = false }
           )}
 
           {stones}
+          {hintMove && !board[hintMove.x]?.[hintMove.y] && (
+            <circle
+              cx={hintMove.x * cellSize}
+              cy={hintMove.y * cellSize}
+              r={cellSize * 0.42}
+              fill="rgba(220, 38, 38, 0.18)"
+              stroke="#dc2626"
+              strokeWidth={3}
+              pointerEvents="none"
+            />
+          )}
           {lastMove && (
             <circle
               cx={lastMove.x * cellSize}

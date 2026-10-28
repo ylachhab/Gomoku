@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { FaTimes } from 'react-icons/fa';
 
 export default function GameSetupModal({ isOpen, onClose, onStartGame }) {
-  const [difficulty, setDifficulty] = useState('medium'); // 'easy' | 'medium' | 'hard'
+  const [difficulty, setDifficulty] = useState('hard'); // 'easy' | 'medium' | 'hard'
   const [stoneColor, setStoneColor] = useState('black'); // 'black' | 'white'
 
   // Close on Escape key press
