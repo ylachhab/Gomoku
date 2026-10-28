@@ -1,5 +1,5 @@
 import '@fontsource/finger-paint';
-import { createBrowserRouter, Navigate, Outlet, RouterProvider } from 'react-router-dom';
+import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Home from './pages/Home';
 import Leaderboard from './pages/leaderboard'
@@ -10,12 +10,14 @@ import ProtectedRoute from './components/ProtectedRoute';
 import Rules from './pages/Rules';
 
 function AppLayout() {
+  const { pathname } = useLocation();
+
   return (
     <div
       style={{ backgroundImage: 'url(/backgrounds/appBackg.png)' }}
       className="min-h-screen bg-cover bg-center bg-no-repeat"
     >
-      <Navbar />
+      {pathname !== '/' && <Navbar />}
       <Outlet />
     </div>
   );
