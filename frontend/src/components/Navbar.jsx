@@ -1,11 +1,13 @@
 import { useState, useRef, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { FaUserCircle, FaCog, FaSignOutAlt, FaChevronDown } from 'react-icons/fa';
+import { Menu, X } from 'lucide-react';
 
 function Navbar() {
   const location = useLocation();
   const navigate = useNavigate();
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [user, setUser] = useState(null);
   const dropdownRef = useRef(null);
 
@@ -69,42 +71,60 @@ function Navbar() {
   const isActive = (path) => location.pathname === path;
 
   return (
-    <nav className="bg-[#232C22]/95 text-text-light px-5 py-4 relative z-50">
+    <nav className="sticky top-0 bg-[#232C22]/95 text-text-light px-5 py-4 z-50">
       {/* Centered container with a maximum width */}
-      <div className="max-w-8xl mx-auto flex flex-wrap items-center justify-between gap-4">
+      <div className="relative max-w-8xl mx-auto flex flex-wrap items-center justify-between gap-4">
         
         {/* Left side: Logo & Title */}
-        <Link to="/home" className="flex items-center gap-2 hover:opacity-90 transition-opacity">
+        <Link to="/home" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-2 hover:opacity-90 transition-opacity">
           <img src="/logo.png" alt="Gomoku logo" className="h-10 w-10 object-contain" />
           <span className="font-finger text-xl tracking-wide">GOMOKU</span>
         </Link>
 
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+          className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-white/15 text-text-light transition-colors hover:bg-white/10 md:hidden"
+          aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+          aria-expanded={mobileMenuOpen}
+          aria-controls="navbar-menu"
+        >
+          {mobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
+        </button>
+
         {/* Center/Right side: Nav Links + Profile Dropdown */}
-        <div className="flex flex-wrap items-center gap-4 sm:gap-8">
+        <div
+          id="navbar-menu"
+          className={`${mobileMenuOpen ? 'flex' : 'hidden'} absolute left-0 right-0 top-full z-50 w-full flex-col items-stretch gap-4 border-t border-white/15 bg-[#232C22]/95 px-5 pb-4 pt-4 shadow-lg md:static md:flex md:w-auto md:flex-row md:items-center md:gap-8 md:border-0 md:bg-transparent md:p-0 md:shadow-none`}
+        >
           
           {/* Nav Links */}
-          <div className="flex items-center gap-4 sm:gap-8 lg:gap-12">
+          <div className="flex flex-col items-stretch gap-2 md:flex-row md:items-center md:gap-8 lg:gap-12">
             <Link 
               to="/home" 
-              className={`transition-colors relative pb-1 ${isActive('/home') ? 'border-b-2 border-[#A85848]' : 'text-text-light/80'}`}
+              onClick={() => setMobileMenuOpen(false)}
+              className={`transition-colors relative py-2 md:py-1 ${isActive('/home') ? 'border-b-2 border-[#A85848]' : 'text-text-light/80'}`}
             >
               Home
             </Link>
             <Link 
               to="/play" 
-              className={`transition-colors relative pb-1 ${isActive('/play') ? 'border-b-2 border-[#A85848]' : 'text-text-light/80'}`}
+              onClick={() => setMobileMenuOpen(false)}
+              className={`transition-colors relative py-2 md:py-1 ${isActive('/play') ? 'border-b-2 border-[#A85848]' : 'text-text-light/80'}`}
             >
               Play
             </Link>
             <Link 
               to="/leaderboard" 
-              className={`transition-colors relative pb-1 ${isActive('/leaderboard') ? 'border-b-2 border-[#A85848]' : 'text-text-light/80'}`}
+              onClick={() => setMobileMenuOpen(false)}
+              className={`transition-colors relative py-2 md:py-1 ${isActive('/leaderboard') ? 'border-b-2 border-[#A85848]' : 'text-text-light/80'}`}
             >
               Leaderboard
             </Link>
             <Link
               to="/rules"
-              className={`transition-colors relative pb-1 ${isActive('/rules') ? 'border-b-2 border-[#A85848]' : 'text-text-light/80'}`}
+              onClick={() => setMobileMenuOpen(false)}
+              className={`transition-colors relative py-2 md:py-1 ${isActive('/rules') ? 'border-b-2 border-[#A85848]' : 'text-text-light/80'}`}
             >
               Rules
             </Link>

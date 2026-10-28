@@ -7,21 +7,22 @@ import axios from 'axios';
 
 const API_URL = import.meta.env.VITE_API_URL;
 const SIZE = 19;
+const LEGAL_MOVE_RESULTS = new Set(['OK', 'WIN_ALIGNMENT', 'WIN_CAPTURE']);
 const emptyBoard = () =>
   Array.from({ length: SIZE }, () => Array(SIZE).fill(null));
 
 export default function Play() {
   const wsRef = useRef(null);
+  const placeSoundRef = useRef(null);
   const pendingGameRef = useRef(null);
   const gameConfigRef = useRef({
     mode: 'pvai',
-    difficulty: 'medium',
+    difficulty: 'Hard',
     humanColor: 'black',
   });
   const location = useLocation();
   const [profile, setProfile] = useState(null);
 
-  // Extract mode passed from Home page via location.state (defaults to 'pvai')
   const mode = location.state?.mode || 'pvai';
   const pvpState = location.state || {};
   const selectedBackground = Number(location.state?.selectedBackground ?? 0);
@@ -53,6 +54,17 @@ export default function Play() {
   const [waiting, setWaiting] = useState(true);
   const [gameOver, setGameOver] = useState(false);
   const [winner, setWinner] = useState(null);
+
+  useEffect(() => {
+    const sound = new Audio('/sounds/stone-place.mp3');
+    sound.preload = 'auto';
+    placeSoundRef.current = sound;
+
+    return () => {
+      sound.pause();
+      placeSoundRef.current = null;
+    };
+  }, []);
 
   const winnerName = winner
     ? (() => {
@@ -159,14 +171,20 @@ export default function Play() {
     }
 
     function handleMove(msg) {
-      if (msg.result === 'OCCUPIED' || msg.result === 'DOUBLE_THREE') {
-        setStatus(
-          msg.result === 'OCCUPIED'
-            ? 'Illegal move: occupied'
-            : 'Illegal move: double-three'
-        );
+      if (!LEGAL_MOVE_RESULTS.has(msg.result)) {
+        const rejectionMessages = {
+          OCCUPIED: 'Illegal move: that intersection is already occupied',
+          DOUBLE_THREE: 'Illegal move: double-three is not allowed',
+        };
+        setStatus(rejectionMessages[msg.result] || `Illegal move: ${msg.result || 'move rejected'}`);
         setWaiting(false);
         return;
+      }
+
+      const placeSound = placeSoundRef.current;
+      if (placeSound) {
+        placeSound.currentTime = 0;
+        placeSound.play().catch(() => {});
       }
 
       setBoard((prev) => {
@@ -260,6 +278,11 @@ export default function Play() {
     ws.onmessage = (event) => {
       const msg = JSON.parse(event.data);
       if (msg.type === 'new_game') return resetLocal();
+      if (msg.type === 'error') {
+        setStatus(`Error: ${msg.message || 'move rejected'}`);
+        setWaiting(false);
+        return;
+      }
       if (msg.type === 'move') handleMove(msg);
     };
 
@@ -476,6 +499,8 @@ function PlayerCard({ name, color, label, captures, image, stone }) {
 }
 
 function RightPanel({ mode, moves, status }) {
+  const isAlert = status.startsWith('Illegal move:') || status.startsWith('Error:');
+
   return (
     <div className="relative w-full xl:w-72 h-[300px] xl:h-[80vh] max-h-[850px] bg-card rounded-2xl p-4 lg:p-5 flex flex-col gap-4 shadow-lg">
       <div>
@@ -504,8 +529,12 @@ function RightPanel({ mode, moves, status }) {
         </div>
       </div>
 
-      <div className="bg-black/5 rounded-xl p-2.5 xl:p-3 flex items-center gap-2 text-xs xl:text-sm font-medium">
-        <span className="inline-block w-3 h-3 rounded-full bg-black flex-shrink-0" />
+      <div
+        role={isAlert ? 'alert' : 'status'}
+        aria-live={isAlert ? 'assertive' : 'polite'}
+        className={`${isAlert ? 'bg-red-100 text-red-900 border border-red-300' : 'bg-black/5'} rounded-xl p-2.5 xl:p-3 flex items-center gap-2 text-xs xl:text-sm font-medium`}
+      >
+        <span className={`inline-block w-3 h-3 rounded-full flex-shrink-0 ${isAlert ? 'bg-red-600' : 'bg-black'}`} />
         <span className="truncate">{status}</span>
       </div>
     </div>

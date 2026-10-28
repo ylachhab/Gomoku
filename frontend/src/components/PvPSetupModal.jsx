@@ -20,7 +20,7 @@ export default function PvPSetupModal({ isOpen, onClose, onNext }) {
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-            <div className="relative w-full max-w-5xl bg-[#F8E7CF] text-[#2b2b22] rounded-3xl shadow-2xl overflow-hidden grid grid-cols-1 md:grid-cols-12 border border-white/30 animate-in fade-in zoom-in duration-200">
+            <div className="relative w-full max-w-5xl bg-[#F8E7CF] text-[#2b2b22] rounded-3xl shadow-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 border border-white/30 animate-in fade-in zoom-in duration-200">
 
                 {/* Close Button */}
                 <button
@@ -31,7 +31,7 @@ export default function PvPSetupModal({ isOpen, onClose, onNext }) {
                 </button>
 
                 {/* Left Side: Form Content (Spans 7 Columns) */}
-                <div className="p-10 md:p-15 md:col-span-7 flex flex-col justify-between z-10">
+                <div className="p-10 md:p-15 lg:col-span-7 flex flex-col justify-between z-10">
                     <div>
                         {/* Header with Robot Icon */}
                         <div className="flex items-center gap-6 mb-6">
@@ -61,7 +61,7 @@ export default function PvPSetupModal({ isOpen, onClose, onNext }) {
                                         value={firstPlayerName}
                                         onChange={(e) => setFirstPlayerName(e.target.value)}
                                         placeholder="Enter your name..."
-                                        className="w-full pl-10 pr-4 py-3 w-[480px] h-[55px] bg-[#FDF0DD] border border-[#DECAAD] rounded-2xl focus:outline-none focus:ring-2 focus:ring-[#DECAAD] text-sm text-gray-800 placeholder-[#C5AE8D]"
+                                        className="w-full pl-10 pr-4 py-3 h-[55px] bg-[#FDF0DD] border border-[#DECAAD] rounded-2xl focus:outline-none focus:ring-2 focus:ring-[#DECAAD] text-sm text-gray-800 placeholder-[#C5AE8D]"
                                         required
                                     />
                                 </div>
@@ -99,7 +99,7 @@ export default function PvPSetupModal({ isOpen, onClose, onNext }) {
                                         value={secondPlayerName}
                                         onChange={(e) => setSecondPlayerName(e.target.value)}
                                         placeholder="Enter your name..."
-                                        className="w-full pl-10 pr-4 py-3 w-[480px] h-[55px] bg-[#FDF0DD] border border-[#DECAAD] rounded-2xl focus:outline-none focus:ring-2 focus:ring-[#DECAAD] text-sm text-gray-800 placeholder-[#C5AE8D]"
+                                        className="w-full pl-10 pr-4 py-3 h-[55px] bg-[#FDF0DD] border border-[#DECAAD] rounded-2xl focus:outline-none focus:ring-2 focus:ring-[#DECAAD] text-sm text-gray-800 placeholder-[#C5AE8D]"
                                         required
                                     />
                                 </div>
@@ -142,11 +142,11 @@ export default function PvPSetupModal({ isOpen, onClose, onNext }) {
 
                 {/* Right Side: Artwork Illustration */}
                 {/* Right Side: Artwork Illustration */}
-                <div className="hidden md:flex md:col-span-5 relative justify-end items-center overflow-hidden">
+                <div className="hidden lg:flex lg:col-span-5 relative justify-end items-center overflow-hidden">
                     <img
                         src="/popups_backg/firstPopUp_Backg.png"
                         alt="Japanese Landscape Artwork"
-                        className="h-full w-auto object-cover object-right pointer-events-none select-none"
+                        className="h-full w-full object-contain object-right pointer-events-none select-none"
                     />
                 </div>
 

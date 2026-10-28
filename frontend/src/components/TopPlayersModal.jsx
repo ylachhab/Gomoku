@@ -8,7 +8,6 @@ export default function TopPlayersModal({ isOpen, onClose }) {
     { rank: 3, username: 'StonePath', score: 2615, avatar: '/avatars/3.png' },
   ]);
 
-  // Close on Escape key press
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') onClose();
@@ -21,7 +20,6 @@ export default function TopPlayersModal({ isOpen, onClose }) {
 
   if (!isOpen) return null;
 
-  // Podium order: Rank 2 (Left), Rank 1 (Center), Rank 3 (Right)
   const podiumOrder = [
     topPlayers.find((p) => p.rank === 2),
     topPlayers.find((p) => p.rank === 1),
