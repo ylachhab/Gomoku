@@ -36,13 +36,19 @@ export default function Play() {
 
   const playerOneName = mode === 'pvp'
     ? (pvpState.firstPlayerName || 'Player 1')
-    : (profile?.username || savedUsername || 'Player 1');
+    : mode === 'aivai'
+      ? 'AI (Black)'
+      : (profile?.username || savedUsername || 'Player 1');
   const playerTwoName = mode === 'pvp'
     ? (pvpState.secondPlayerName || 'Player 2')
-    : 'AI';
+    : mode === 'aivai'
+      ? 'AI (White)'
+      : 'AI';
   const playerOneAvatar = mode === 'pvp'
     ? `/avatars/${(Number(pvpState.firstSelectedAvatar ?? 0) + 1)}.png`
-    : (profile?.avatar_url || '/avatars/1.png');
+    : mode === 'aivai'
+      ? '/avatars/aiAvatar.png'
+      : (profile?.avatar_url || '/avatars/1.png');
   const playerTwoAvatar = mode === 'pvp'
     ? `/avatars/${(Number(pvpState.secondSelectedAvatar ?? 1) + 1)}.png`
     : '/avatars/aiAvatar.png';
@@ -59,6 +65,7 @@ export default function Play() {
   const [waiting, setWaiting] = useState(true);
   const [gameOver, setGameOver] = useState(false);
   const [winner, setWinner] = useState(null);
+  const [socketGeneration, setSocketGeneration] = useState(0);
 
   useEffect(() => {
     const sound = new Audio('/sounds/stone-place.mp3');
@@ -76,6 +83,9 @@ export default function Play() {
       if (mode === 'pvp') {
         return winner === 'BLACK' ? (playerOneName || 'Player 1') : (playerTwoName || 'Player 2');
       }
+      if (mode === 'aivai') {
+        return winner === 'BLACK' ? 'AI (Black)' : 'AI (White)';
+      }
 
       const humanColor = (gameConfigRef.current.humanColor || 'black').toUpperCase();
       return winner === humanColor
@@ -89,6 +99,7 @@ export default function Play() {
       if (mode === 'pvp') {
         return winner === 'BLACK' ? playerOneAvatar : playerTwoAvatar;
       }
+      if (mode === 'aivai') return '/avatars/aiAvatar.png';
 
       const humanColor = (gameConfigRef.current.humanColor || 'black').toUpperCase();
       return winner === humanColor ? playerOneAvatar : playerTwoAvatar;
@@ -100,6 +111,7 @@ export default function Play() {
       if (mode === 'pvp') {
         return winner === 'BLACK' ? 'black' : 'white';
       }
+      if (mode === 'aivai') return winner === 'BLACK' ? 'black' : 'white';
 
       const humanColor = (gameConfigRef.current.humanColor || 'black').toUpperCase();
       return winner === humanColor ? humanColor.toLowerCase() : (humanColor === 'BLACK' ? 'white' : 'black');
@@ -167,8 +179,8 @@ export default function Play() {
       setAiTime(null);
       setGameOver(false);
       setWinner(null);
-      setWaiting(false);
-      setStatus("Next move: Black");
+      setWaiting(mode === 'aivai');
+      setStatus(mode === 'aivai' ? 'AI Black thinking...' : 'Next move: Black');
     }
 
     function queueOrSendGame() {
@@ -262,6 +274,13 @@ export default function Play() {
         }
       }
 
+      if (mode === 'aivai') {
+        const nextPlayer = msg.player === 'BLACK' ? 'White' : 'Black';
+        setWaiting(true);
+        setStatus(`AI ${nextPlayer} thinking...`);
+        return;
+      }
+
       setWaiting(false);
       const nextPlayer = msg.player === 'BLACK' ? 'WHITE' : 'BLACK';
       setStatus(`Next move: ${nextPlayer === 'BLACK' ? 'Black' : 'White'}`);
@@ -271,12 +290,13 @@ export default function Play() {
       console.log("WebSocket connected.");
       queueOrSendGame();
 
-      if (mode === 'pvp') {
+      if (mode === 'pvp' || mode === 'aivai') {
         const payload = {
           type: 'new_game',
-          mode: 'pvp',
+          mode,
           humanColor: 'black',
         };
+        if (mode === 'aivai') payload.difficulty = 'hard';
         startGame(payload);
       }
     };
@@ -307,11 +327,11 @@ export default function Play() {
     };
 
     return () => ws.close();
-  }, [mode]);
+  }, [mode, socketGeneration]);
 
   function handleCellClick(x, y) {
     const ws = wsRef.current;
-    if (gameOver || waiting || !ws || ws.readyState !== WebSocket.OPEN) return;
+    if (mode === 'aivai' || gameOver || waiting || !ws || ws.readyState !== WebSocket.OPEN) return;
     setWaiting(true);
     ws.send(JSON.stringify({ type: 'move', x, y }));
   }
@@ -326,14 +346,22 @@ export default function Play() {
 
   function handleReset() {
     setWinner(null);
+    if (mode === 'aivai') {
+      pendingGameRef.current = null;
+      setWaiting(true);
+      setStatus('Restarting AI match...');
+      setSocketGeneration((generation) => generation + 1);
+      return;
+    }
+
     const payload = {
       type: 'new_game',
       mode: gameConfigRef.current.mode || mode,
       humanColor: (gameConfigRef.current.humanColor || 'black').toLowerCase(),
     };
 
-    if (payload.mode === 'pvai') {
-      payload.difficulty = gameConfigRef.current.difficulty || 'medium';
+    if (payload.mode === 'pvai' || payload.mode === 'aivai') {
+      payload.difficulty = gameConfigRef.current.difficulty || 'hard';
     }
 
     startGame(payload);
@@ -388,6 +416,7 @@ export default function Play() {
         winnerName={winnerName}
         winnerAvatar={winnerAvatar}
         winnerColor={winnerColor}
+        mode={mode}
         onPlayAgain={handleReset}
         onClose={() => setWinner(null)}
       />
@@ -429,7 +458,7 @@ function LeftPanel({ mode, captures, aiTime, thinking, profile, playerOneName, p
       {/* Mode Label Display */}
       <div className="flex bg-black/5 rounded-full p-1 justify-center items-center">
         <span className="py-2 text-sm font-semibold text-primary">
-          {mode === 'pvp' ? 'Local PvP' : 'VS AI'}
+          {mode === 'pvp' ? 'Local PvP' : mode === 'aivai' ? 'AI vs AI' : 'VS AI'}
         </span>
       </div>
 

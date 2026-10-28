@@ -1,10 +1,13 @@
-export default function WinPopup({ winnerName, winnerAvatar, winnerColor, onPlayAgain, onClose }) {
+export default function WinPopup({ winnerName, winnerAvatar, winnerColor, mode, onPlayAgain, onClose }) {
     if (!winnerName) return null;
 
     const isAiWin = winnerName === 'AI';
-    const subtitle = isAiWin
-        ? `You lost the game to ${winnerName}.`
-        : `Congratulations! ${winnerName} you win his round.`;
+    const winnerStoneColor = winnerColor === 'black' ? 'Black' : 'White';
+    const subtitle = mode === 'aivai'
+        ? `${winnerName} win this game.`
+        : isAiWin
+            ? `You lost the game to ${winnerName}.`
+            : `Congratulations! ${winnerName} you win his round.`;
 
     return (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#1b1a18]/55 backdrop-blur-sm px-4">
@@ -35,7 +38,7 @@ export default function WinPopup({ winnerName, winnerAvatar, winnerColor, onPlay
                         onClick={onPlayAgain}
                         className="flex-1 rounded-full bg-[#2b352c] px-4 py-3 text-sm font-semibold text-[#f9efe2] transition hover:bg-[#38463a]"
                     >
-                        Play Again
+                        {mode === 'aivai' ? 'Watch Again' : 'Play Again'}
                     </button>
                     <button
                         onClick={onClose}
