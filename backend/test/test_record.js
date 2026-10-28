@@ -195,6 +195,49 @@ const mockTests = [
     check(g.score === 9, "score = 4 + 5*1 = 9", g);
   }],
 
+  ["pvai: five hints per game, sixth rejected, invalid reset does not refill", async () => {
+    const c = await connect(MOCK_PORT);
+    await newGame(c, { mode: "pvai", difficulty: "easy" });
+    for (let remaining = 4; remaining >= 0; remaining--) {
+      c.send({ type: "hint" });
+      const msg = await c.next();
+      check(msg.type === "suggest" && msg.hintsRemaining === remaining,
+        `successful hint with ${remaining} remaining`, msg);
+    }
+    c.send({ type: "hint" });
+    const exhausted = await c.next();
+    check(exhausted.code === "HINT_LIMIT_REACHED", "sixth hint refused", exhausted);
+    c.send({ type: "new_game", mode: "pvai", difficulty: "invalid" });
+    check((await c.next()).type === "error", "invalid new_game refused", null);
+    c.send({ type: "hint" });
+    check((await c.next()).code === "HINT_LIMIT_REACHED", "invalid reset does not refill hints", null);
+
+    // Exhausting hints must not block normal play.
+    await humanMove(c, 9, 9);
+    const other = await connect(MOCK_PORT);
+    await newGame(other, { mode: "pvai", humanColor: "white" });
+    check((await other.next()).player === "BLACK", "AI opens for human WHITE", null);
+    other.send({ type: "hint" });
+    const independent = await other.next();
+    check(independent.player === "WHITE" && independent.hintsRemaining === 4,
+      "other connection has its own allowance", independent);
+
+    await newGame(c, { mode: "pvai" });
+    c.send({ type: "hint" });
+    const fresh = await c.next();
+    check(fresh.type === "suggest" && fresh.hintsRemaining === 4, "new game restores five hints", fresh);
+  }],
+
+  ["pvp: hints remain unlimited", async () => {
+    const c = await connect(MOCK_PORT);
+    await newGame(c, { mode: "pvp" });
+    for (let i = 0; i < 6; i++) {
+      c.send({ type: "hint" });
+      const msg = await c.next();
+      check(msg.type === "suggest" && msg.hintsRemaining === undefined, "pvp hint without limit", msg);
+    }
+  }],
+
   ["a suggestion during the game -> game is still recorded", async () => {
     reset();
     const u = addUser("helped");

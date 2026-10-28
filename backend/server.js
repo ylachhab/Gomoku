@@ -34,6 +34,8 @@ function sendError(ws, message, code) {
 // A move the engine accepted (the other results are rejections).
 const ACCEPTED = new Set(["OK", "WIN_ALIGNMENT", "WIN_CAPTURE"]);
 
+const HINT_LIMIT = 5;
+
 const DIFFICULTIES = new Set(["easy", "medium", "hard"]); // difficulty values sent to the engine
 
 let connectionCount = 0;
@@ -48,7 +50,7 @@ wss.on("connection", (ws) => {
   // `recorded: true` at the start = nothing to record until a game begins.
   let game = {
     mode: null, humanColor: null, difficulty: null, user: null,
-    humanMoves: 0, recorded: true,
+    humanMoves: 0, hintsUsed: 0, recorded: true,
   };
   let engineAlive = true;
 
@@ -208,6 +210,10 @@ ws.on("message", (message) => {
         return;
       }
       if (refuse()) return;
+      if (game.mode === "pvai" && game.hintsUsed >= HINT_LIMIT) {
+        sendError(ws, "You have used all 5 hints for this game", "HINT_LIMIT_REACHED");
+        return;
+      }
       toEngine("HINT");
     } else {
       sendError(ws, "Unknown message type");
@@ -217,7 +223,7 @@ ws.on("message", (message) => {
   function startGame({ mode, humanColor, difficulty, user }) {
     game = {
       mode, humanColor: humanColor.toUpperCase(), difficulty, user,
-      humanMoves: 0, recorded: false,
+      humanMoves: 0, hintsUsed: 0, recorded: false,
     };
     toEngine(`NEW_GAME ${mode} ${humanColor} ${difficulty}`);
   }
@@ -225,10 +231,21 @@ ws.on("message", (message) => {
   // Relay every line this connection's engine prints back to this browser
   engineOut.on("line", (line) => {
     log("engine said:", line);
-    if (ws.readyState === WebSocket.OPEN) ws.send(line);
+    let msg;
+    try {
+      msg = JSON.parse(line);
+    } catch (e) {
+      if (ws.readyState === WebSocket.OPEN) ws.send(line);
+      return;
+    }
+
+    if (msg.type === "suggest" && game.mode === "pvai") {
+      game.hintsUsed++;
+      msg.hintsRemaining = HINT_LIMIT - game.hintsUsed;
+    }
+    if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
 
     try {
-      const msg = JSON.parse(line);
       trackGame(msg);
 
       // Human plays WHITE -> the AI (BLACK) must open the game
