@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 
 const BOARD_SIZE = 19;
 
-export default function Board({ board, lastMove, onCellClick, disabled = false }) {
+export default function Board({ board, lastMove, hintMove, onCellClick, disabled = false }) {
   const [hover, setHover] = useState(null);
   const containerRef = useRef(null);
   const [cellSize, setCellSize] = useState(40);
@@ -108,6 +108,17 @@ export default function Board({ board, lastMove, onCellClick, disabled = false }
           )}
 
           {stones}
+          {hintMove && !board[hintMove.x]?.[hintMove.y] && (
+            <circle
+              cx={hintMove.x * cellSize}
+              cy={hintMove.y * cellSize}
+              r={cellSize * 0.42}
+              fill="rgba(220, 38, 38, 0.18)"
+              stroke="#dc2626"
+              strokeWidth={3}
+              pointerEvents="none"
+            />
+          )}
           {lastMove && (
             <circle
               cx={lastMove.x * cellSize}

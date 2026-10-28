@@ -26,6 +26,9 @@ export default function Play() {
   const mode = location.state?.mode || 'pvai';
   const pvpState = location.state || {};
   const selectedBackground = Number(location.state?.selectedBackground ?? 0);
+  const gameBackground = mode === 'pvai'
+    ? (profile?.background || '/backgrounds/1.png')
+    : `/backgrounds/${selectedBackground + 1}.png`;
   const savedUsername = typeof window !== 'undefined' ? localStorage.getItem('username') : null;
   const humanColor = (gameConfigRef.current.humanColor || 'black').toLowerCase();
   const playerOneColor = mode === 'pvp' ? 'black' : humanColor;
@@ -47,6 +50,8 @@ export default function Play() {
 
   const [board, setBoard] = useState(emptyBoard);
   const [lastMove, setLastMove] = useState(null);
+  const [hintMove, setHintMove] = useState(null);
+  const [hintLoading, setHintLoading] = useState(false);
   const [moves, setMoves] = useState([]);
   const [captures, setCaptures] = useState({ black: 0, white: 0 });
   const [status, setStatus] = useState("Connecting...");
@@ -138,6 +143,8 @@ export default function Play() {
   const startGame = (payload) => {
     setWinner(null);
     setGameOver(false);
+    setHintMove(null);
+    setHintLoading(false);
     const ws = wsRef.current;
     if (ws && ws.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify(payload));
@@ -153,6 +160,8 @@ export default function Play() {
     function resetLocal() {
       setBoard(emptyBoard());
       setLastMove(null);
+      setHintMove(null);
+      setHintLoading(false);
       setMoves([]);
       setCaptures({ black: 0, white: 0 });
       setAiTime(null);
@@ -181,6 +190,8 @@ export default function Play() {
         return;
       }
 
+      setHintMove(null);
+      setHintLoading(false);
       const placeSound = placeSoundRef.current;
       if (placeSound) {
         placeSound.currentTime = 0;
@@ -273,14 +284,23 @@ export default function Play() {
     ws.onclose = () => {
       setStatus('Disconnected from server');
       setWaiting(true);
+      setHintLoading(false);
     };
 
     ws.onmessage = (event) => {
       const msg = JSON.parse(event.data);
       if (msg.type === 'new_game') return resetLocal();
+      if (msg.type === 'suggest') {
+        if (Number.isInteger(msg.x) && Number.isInteger(msg.y) && msg.x >= 0 && msg.x < SIZE && msg.y >= 0 && msg.y < SIZE) {
+          setHintMove({ x: msg.x, y: msg.y });
+        }
+        setHintLoading(false);
+        return;
+      }
       if (msg.type === 'error') {
         setStatus(`Error: ${msg.message || 'move rejected'}`);
         setWaiting(false);
+        setHintLoading(false);
         return;
       }
       if (msg.type === 'move') handleMove(msg);
@@ -294,6 +314,14 @@ export default function Play() {
     if (gameOver || waiting || !ws || ws.readyState !== WebSocket.OPEN) return;
     setWaiting(true);
     ws.send(JSON.stringify({ type: 'move', x, y }));
+  }
+
+  function handleHintRequest() {
+    const ws = wsRef.current;
+    if (mode === 'aivai' || gameOver || waiting || !ws || ws.readyState !== WebSocket.OPEN) return;
+    setHintMove(null);
+    setHintLoading(true);
+    ws.send(JSON.stringify({ type: 'hint' }));
   }
 
   function handleReset() {
@@ -317,7 +345,7 @@ export default function Play() {
     <div className="relative min-h-[calc(100vh-73px)] w-full bg-page flex flex-col xl:flex-row items-center justify-center gap-4 lg:gap-6 p-4 lg:p-6 overflow-x-hidden">
       <div className="absolute inset-0 pointer-events-none select-none overflow-hidden">
         <img
-          src={`/backgrounds/${selectedBackground + 1}.png`}
+          src={gameBackground}
           alt="Game Background"
           className="w-full h-full object-cover opacity-50"
         />
@@ -379,10 +407,14 @@ export default function Play() {
           playerOneColor={playerOneColor}
           playerTwoColor={playerTwoColor}
           onReset={handleReset}
+          onHint={handleHintRequest}
+          hintMove={hintMove}
+          hintLoading={hintLoading}
+          hintDisabled={waiting || gameOver}
         />
 
         <div className="flex items-center justify-center w-full max-w-[700px] overflow-auto">
-          <Board board={board} lastMove={lastMove} onCellClick={handleCellClick} />
+          <Board board={board} lastMove={lastMove} hintMove={hintMove} onCellClick={handleCellClick} />
         </div>
 
         <RightPanel mode={mode} moves={moves} status={status} />
@@ -391,7 +423,7 @@ export default function Play() {
   );
 }
 
-function LeftPanel({ mode, captures, aiTime, thinking, profile, playerOneName, playerTwoName, playerOneAvatar, playerTwoAvatar, playerOneColor, playerTwoColor, onReset }) {
+function LeftPanel({ mode, captures, aiTime, thinking, profile, playerOneName, playerTwoName, playerOneAvatar, playerTwoAvatar, playerOneColor, playerTwoColor, onReset, onHint, hintMove, hintLoading, hintDisabled }) {
   return (
     <div className="relative w-full xl:w-72 h-auto xl:h-[80vh] max-h-[850px] bg-card rounded-2xl p-4 lg:p-5 flex flex-col gap-4 shadow-lg">
       {/* Mode Label Display */}
@@ -430,12 +462,23 @@ function LeftPanel({ mode, captures, aiTime, thinking, profile, playerOneName, p
       {mode === 'pvai' && <AiTimer aiTime={aiTime} thinking={thinking} />}
 
       {/* Move suggestion hint */}
-      <div className="bg-black/5 rounded-xl p-3 hidden xl:block">
-        <p className="font-semibold text-sm mb-1">💡 Move Suggestion</p>
-        <p className="text-xs text-text/70">
-          Your move suggestion is highlighted on the board.
-        </p>
-      </div>
+      {mode !== 'aivai' && (
+        <button
+          type="button"
+          onClick={onHint}
+          disabled={hintDisabled || hintLoading}
+          className="bg-black/5 rounded-xl p-3 text-left transition-colors hover:bg-black/10 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          <span className="block font-semibold text-sm mb-1">Move Suggestion</span>
+          <span className="block text-xs text-text/70">
+            {hintLoading
+              ? 'Finding a move...'
+              : hintMove
+                ? `Suggested: ${hintMove.x + 1}, ${hintMove.y + 1}`
+                : 'Show a suggested move on the board.'}
+          </span>
+        </button>
+      )}
 
       <button
         onClick={onReset}
