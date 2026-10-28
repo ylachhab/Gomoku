@@ -15,11 +15,9 @@ export default function Leaderboard() {
   const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
-    const controller = new AbortController();
     const fetchLeaderboardData = async () => {
       try {
         const response = await axios.get("/api/leaderboard", {
-          signal: controller.signal,
         });
         setLeaderboardData(response.data);
         setStatus("success");
@@ -28,7 +26,6 @@ export default function Leaderboard() {
       }
     };
     fetchLeaderboardData();
-    return () => controller.abort();
   }, [retryCount]);
 
   return (
