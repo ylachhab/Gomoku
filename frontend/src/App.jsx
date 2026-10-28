@@ -1,5 +1,5 @@
 import '@fontsource/finger-paint';
-import { Routes, Route, useLocation, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Home from './pages/Home';
 import Leaderboard from './pages/leaderboard'
@@ -7,11 +7,9 @@ import Setting from './pages/Settings'
 import Play from './pages/play';
 import Auth from './pages/Auth';
 import ProtectedRoute from './components/ProtectedRoute';
+import Rules from './pages/Rules';
 
 function App() {
-  const location = useLocation();
-  const isAuthPage = location.pathname === '/';
-
   return (
     <div
       style={{ backgroundImage: 'url(/backgrounds/appBackg.png)' }}
@@ -22,6 +20,7 @@ function App() {
       <Routes>
         {/* Public Route */}
         <Route path="/" element={<Auth />} />
+        <Route path="/rules" element={<Rules />} />
 
         {/* Protected Routes: Only accessible if logged in */}
         <Route element={<ProtectedRoute />}>
