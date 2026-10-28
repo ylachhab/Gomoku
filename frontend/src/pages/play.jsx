@@ -4,6 +4,7 @@ import GameSetupModal from '../components/GameSetupModal';
 import WinPopup from '../components/WinPopup';
 import { useLocation } from 'react-router-dom';
 import axios from 'axios';
+import { FaLightbulb } from 'react-icons/fa';
 
 const API_URL = import.meta.env.VITE_API_URL;
 const SIZE = 19;
@@ -492,21 +493,38 @@ function LeftPanel({ mode, captures, aiTime, thinking, profile, playerOneName, p
 
       {/* Move suggestion hint */}
       {mode !== 'aivai' && (
-        <button
-          type="button"
-          onClick={onHint}
-          disabled={hintDisabled || hintLoading}
-          className="bg-black/5 rounded-xl p-3 text-left transition-colors hover:bg-black/10 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          <span className="block font-semibold text-sm mb-1">Move Suggestion</span>
-          <span className="block text-xs text-text/70">
+        <div className="relative w-full overflow-hidden rounded-xl border border-[#D5C3A5] bg-[#F4EBD0] p-3 shadow-[inset_0_0_0_2px_rgba(181,140,94,0.12)]">
+          <div className="flex items-center gap-2 text-[#3E3224]">
+            <FaLightbulb aria-hidden="true" className="shrink-0 text-lg text-[#9A7542]" />
+            <h3 className="font-serif text-base font-bold">Move Suggestion</h3>
+          </div>
+          <p className="ml-7 mt-1 text-xs leading-relaxed text-[#6F5E49]">
+            {hintMove
+              ? 'Your move suggestion is highlighted on the board.'
+              : 'Click Hint to get a suggestion.'}
+          </p>
+          <button
+            type="button"
+            onClick={onHint}
+            disabled={hintDisabled || hintLoading}
+            aria-label={hintMove ? 'Get another move suggestion' : 'Get a move suggestion'}
+            className="group relative ml-auto mt-1 block aspect-[3.2/1] w-full max-w-[132px] overflow-hidden rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <img
+              src="/Hint_Button.png"
+              alt=""
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 h-full w-full object-contain transition-[filter] duration-150 group-hover:brightness-105 group-active:brightness-95"
+            />
+          </button>
+          <p className="min-h-5 pt-1 text-center text-xs text-[#6F5E49]" aria-live="polite">
             {hintLoading
               ? 'Finding a move...'
               : hintMove
-                ? `Suggested: ${hintMove.x + 1}, ${hintMove.y + 1}`
-                : 'Show a suggested move on the board.'}
-          </span>
-        </button>
+                ? `Suggested move: ${hintMove.x + 1}, ${hintMove.y + 1}`
+                : ''}
+          </p>
+        </div>
       )}
 
       <button
