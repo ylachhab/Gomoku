@@ -51,6 +51,18 @@ export default function TopPlayersModal({ isOpen, onClose }) {
 
   if (!isOpen) return null;
 
+  const podiumPlayers = status === "success" && topPlayers.length > 0
+    ? [
+        ...topPlayers,
+        ...Array.from({ length: Math.max(0, 3 - topPlayers.length) }, (_, index) => ({
+          id: `unavailable-${topPlayers.length + index + 1}`,
+          username: "Unavailable",
+          best_score: "_",
+          isPlaceholder: true,
+        })),
+      ]
+    : topPlayers;
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
       {/* Modal Box */}
@@ -101,7 +113,7 @@ export default function TopPlayersModal({ isOpen, onClose }) {
           {status === "success" && topPlayers.length === 0 && (
             <p role="status" className="text-sm text-[#7A6B58]">No ranked games yet.</p>
           )}
-          {status === "success" && topPlayers.map((player, index) => {
+          {status === "success" && podiumPlayers.map((player, index) => {
             const rank = index + 1;
             return (
               <div
@@ -131,11 +143,24 @@ export default function TopPlayersModal({ isOpen, onClose }) {
                         : "w-20 h-20 sm:w-24 sm:h-24 bg-[#A86E53] ring-2 ring-[#E3D0B9]"
                   }`}
                 >
-                  <img
-                    src={player.avatar_url || "/avatars/1.png"}
-                    alt={player.username}
-                    className="w-full h-full rounded-full object-cover"
-                  />
+                  {player.isPlaceholder ? (
+                    <div
+                      aria-hidden="true"
+                      className={`h-full w-full rounded-full ${
+                        rank === 1
+                          ? "bg-[#F7E8B8]"
+                          : rank === 2
+                            ? "bg-[#D9D9D2]"
+                            : "bg-[#E8D0C2]"
+                      }`}
+                    />
+                  ) : (
+                    <img
+                      src={player.avatar_url || "/avatars/1.png"}
+                      alt={player.username}
+                      className="w-full h-full rounded-full object-cover"
+                    />
+                  )}
                 </div>
 
                 {/* Player Card Banner */}
@@ -152,7 +177,7 @@ export default function TopPlayersModal({ isOpen, onClose }) {
                     {player.username}
                   </p>
                   <p className="text-xs text-[#7A6B58] flex items-center justify-center gap-1 mt-0.5 font-inria">
-                    <span>🌸</span>
+                    {!player.isPlaceholder && <span>🌸</span>}
                     <span>{player.best_score}</span>
                   </p>
                 </div>
