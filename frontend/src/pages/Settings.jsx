@@ -56,7 +56,6 @@ export default function Setting() {
     selection.background !== saved.background;
 
   useEffect(() => {
-    const controller = new AbortController();
     const userId = localStorage.getItem("userId");
 
     if (!userId) {
@@ -66,7 +65,6 @@ export default function Setting() {
     async function fetchUser() {
       try {
         const response = await fetch(`/api/users/${userId}`, {
-          signal: controller.signal,
         });
         const user = await response.json();
         if (!response.ok) {
@@ -86,7 +84,6 @@ export default function Setting() {
     }
 
     fetchUser();
-    return () => controller.abort();
   }, []);
 
   function choose(field, value) {
