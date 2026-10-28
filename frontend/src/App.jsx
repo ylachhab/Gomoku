@@ -1,5 +1,5 @@
 import '@fontsource/finger-paint';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { createBrowserRouter, Navigate, Outlet, RouterProvider } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Home from './pages/Home';
 import Leaderboard from './pages/leaderboard'
@@ -9,32 +9,39 @@ import Auth from './pages/Auth';
 import ProtectedRoute from './components/ProtectedRoute';
 import Rules from './pages/Rules';
 
-function App() {
+function AppLayout() {
   return (
     <div
       style={{ backgroundImage: 'url(/backgrounds/appBackg.png)' }}
       className="min-h-screen bg-cover bg-center bg-no-repeat"
     >
       <Navbar />
-
-      <Routes>
-        {/* Public Route */}
-        <Route path="/" element={<Auth />} />
-        <Route path="/rules" element={<Rules />} />
-
-        {/* Protected Routes: Only accessible if logged in */}
-        <Route element={<ProtectedRoute />}>
-          <Route path="/home" element={<Home />} />
-          <Route path="/settings" element={<Setting />} />
-          <Route path="/leaderboard" element={<Leaderboard />} />
-          <Route path="/play" element={<Play />} />
-        </Route>
-
-        {/* Catch-all redirect to login */}
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+      <Outlet />
     </div>
   );
 }
 
-export default App;
+const router = createBrowserRouter([
+  {
+    path: '/',
+    element: <AppLayout />,
+    children: [
+      { index: true, element: <Auth /> },
+      { path: 'rules', element: <Rules /> },
+      {
+        element: <ProtectedRoute />,
+        children: [
+          { path: 'home', element: <Home /> },
+          { path: 'settings', element: <Setting /> },
+          { path: 'leaderboard', element: <Leaderboard /> },
+          { path: 'play', element: <Play /> },
+        ],
+      },
+      { path: '*', element: <Navigate to="/" replace /> },
+    ],
+  },
+]);
+
+export default function App() {
+  return <RouterProvider router={router} />;
+}

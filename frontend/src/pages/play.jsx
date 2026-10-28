@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import Board from '../components/Board';
 import GameSetupModal from '../components/GameSetupModal';
 import WinPopup from '../components/WinPopup';
-import { useLocation } from 'react-router-dom';
+import { useBlocker, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import { FaLightbulb } from 'react-icons/fa';
 
@@ -66,7 +66,21 @@ export default function Play() {
   const [waiting, setWaiting] = useState(true);
   const [gameOver, setGameOver] = useState(false);
   const [winner, setWinner] = useState(null);
+  const [gameStarted, setGameStarted] = useState(false);
   const [socketGeneration, setSocketGeneration] = useState(0);
+  const blocker = useBlocker(gameStarted && !gameOver);
+
+  useEffect(() => {
+    if (!gameStarted || gameOver) return undefined;
+
+    const confirmBeforeUnload = (event) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+
+    window.addEventListener('beforeunload', confirmBeforeUnload);
+    return () => window.removeEventListener('beforeunload', confirmBeforeUnload);
+  }, [gameStarted, gameOver]);
 
   useEffect(() => {
     const sound = new Audio('/sounds/stone-place.mp3');
@@ -171,6 +185,7 @@ export default function Play() {
     wsRef.current = ws;
 
     function resetLocal() {
+      setGameStarted(true);
       setBoard(emptyBoard());
       setLastMove(null);
       setHintMove(null);
@@ -421,6 +436,41 @@ export default function Play() {
         onPlayAgain={handleReset}
         onClose={() => setWinner(null)}
       />
+
+      {blocker.state === 'blocked' && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#1b1a18]/60 px-4 backdrop-blur-sm">
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="leave-game-title"
+            aria-describedby="leave-game-description"
+            className="w-full max-w-sm rounded-2xl border border-[#D5C3A5] bg-[#F4EBD0] p-6 text-center shadow-[0_24px_70px_rgba(0,0,0,0.35)]"
+          >
+            <h2 id="leave-game-title" className="font-serif text-xl font-bold text-[#3E3224]">
+              Leave this game?
+            </h2>
+            <p id="leave-game-description" className="mt-2 text-sm text-[#6F5E49]">
+              Leaving now will end your current match.
+            </p>
+            <div className="mt-6 flex gap-3">
+              <button
+                type="button"
+                onClick={() => blocker.reset()}
+                className="flex-1 rounded-full border border-[#BDA982] bg-[#FBF4E4] px-4 py-2.5 text-sm font-semibold text-[#3E3224] transition hover:bg-[#EFE2C8]"
+              >
+                Stay in game
+              </button>
+              <button
+                type="button"
+                onClick={() => blocker.proceed()}
+                className="flex-1 rounded-full bg-[#2B352C] px-4 py-2.5 text-sm font-semibold text-[#FAF0E1] transition hover:bg-[#384439]"
+              >
+                Leave game
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Responsive layout wrapper */}
       <div className="relative z-10 w-full max-w-[1400px] flex flex-col xl:flex-row items-center justify-center gap-6">
