@@ -153,6 +153,10 @@ ws.on("message", (message) => {
     }
 
     if (data.type === "move") {
+      if (game.mode === "aivai") {
+        sendError(ws, "Both players are AI-controlled", "NOT_YOUR_TURN");
+        return;
+      }
       const { x, y } = data;
       log("move:", x, y);
       if (
@@ -169,12 +173,17 @@ ws.on("message", (message) => {
       const mode = data.mode;
       const humanColor = data.humanColor || "black";
       const difficulty = data.difficulty || "hard"; // game modes difficulty 
-      if (mode !== "pvai" && mode !== "pvp") {
-        sendError(ws, "Mode must be pvai or pvp");
+      if (mode !== "pvai" && mode !== "pvp" && mode !== "aivai") {
+        sendError(ws, "Mode must be pvai, pvp, or aivai");
         return;
       }
       if (humanColor !== "black" && humanColor !== "white") {
         sendError(ws, "humanColor must be black or white");
+        return;
+      }
+
+      if (!DIFFICULTIES.has(difficulty)) {
+        sendError(ws, "difficulty must be easy, medium or hard");
         return;
       }
 
@@ -191,12 +200,12 @@ ws.on("message", (message) => {
 
       if (refuse()) return; // must come BEFORE changing `game`
 
-      game = {
-        mode, humanColor: humanColor.toUpperCase(), difficulty, user,
-        humanMoves: 0, recorded: false,
-      };
-      toEngine(`NEW_GAME ${mode} ${humanColor} ${difficulty}`);
+      startGame({ mode, humanColor, difficulty, user });
     } else if (data.type === "hint") {
+      if (game.mode === "aivai") {
+        sendError(ws, "Hints are unavailable in AI vs AI mode", "NOT_YOUR_TURN");
+        return;
+      }
       if (refuse()) return;
       toEngine("HINT");
     } else {
@@ -204,7 +213,14 @@ ws.on("message", (message) => {
     }
   });
 
-  
+  function startGame({ mode, humanColor, difficulty, user }) {
+    game = {
+      mode, humanColor: humanColor.toUpperCase(), difficulty, user,
+      humanMoves: 0, recorded: false,
+    };
+    toEngine(`NEW_GAME ${mode} ${humanColor} ${difficulty}`);
+  }
+
   // Relay every line this connection's engine prints back to this browser
   engineOut.on("line", (line) => {
     log("engine said:", line);
@@ -224,8 +240,13 @@ ws.on("message", (message) => {
         msg.type === "move" && msg.result === "OK" && !msg.winner &&
         game.mode === "pvai" && msg.player === game.humanColor;
 
-      if (aiOpens || aiAnswers) {
-        engine.stdin.write("AI_MOVE\n"); // stay busy until the AI replies
+      const autoPlays = game.mode === "aivai" && (
+        (msg.type === "new_game" && msg.ok) ||
+        (msg.type === "move" && msg.result === "OK" && !msg.winner)
+      );
+
+      if ((aiOpens || aiAnswers || autoPlays) && ws.readyState === WebSocket.OPEN) {
+        toEngine("AI_MOVE"); // stay busy until the AI replies
       } else {
         busy = false; // this was the final reply
       }
