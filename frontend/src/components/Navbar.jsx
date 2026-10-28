@@ -71,7 +71,7 @@ function Navbar() {
   return (
     <nav className="bg-[#232C22]/95 text-text-light px-5 py-4 relative z-50">
       {/* Centered container with a maximum width */}
-      <div className="max-w-8xl mx-auto flex items-center justify-between">
+      <div className="max-w-8xl mx-auto flex flex-wrap items-center justify-between gap-4">
         
         {/* Left side: Logo & Title */}
         <Link to="/home" className="flex items-center gap-2 hover:opacity-90 transition-opacity">
@@ -80,10 +80,10 @@ function Navbar() {
         </Link>
 
         {/* Center/Right side: Nav Links + Profile Dropdown */}
-        <div className="flex items-center gap-12">
+        <div className="flex flex-wrap items-center gap-4 sm:gap-8">
           
           {/* Nav Links */}
-          <div className="flex items-center gap-16">
+          <div className="flex items-center gap-4 sm:gap-8 lg:gap-12">
             <Link 
               to="/home" 
               className={`transition-colors relative pb-1 ${isActive('/home') ? 'border-b-2 border-[#A85848]' : 'text-text-light/80'}`}
@@ -101,6 +101,12 @@ function Navbar() {
               className={`transition-colors relative pb-1 ${isActive('/leaderboard') ? 'border-b-2 border-[#A85848]' : 'text-text-light/80'}`}
             >
               Leaderboard
+            </Link>
+            <Link
+              to="/rules"
+              className={`transition-colors relative pb-1 ${isActive('/rules') ? 'border-b-2 border-[#A85848]' : 'text-text-light/80'}`}
+            >
+              Rules
             </Link>
           </div>
 
