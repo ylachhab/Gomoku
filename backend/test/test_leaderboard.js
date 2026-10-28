@@ -12,7 +12,7 @@ if (!require("fs").existsSync(require("path").join(BACKEND, "db.js"))) {
 const path = require("path");
 const fs = require("fs");
 const os = require("os");
-const { spawn } = require("child_process");
+const { spawn, spawnSync } = require("child_process");
 
 const PORT = 3101;
 const URL = `http://localhost:${PORT}/api/leaderboard`;
@@ -73,6 +73,64 @@ const tests = [
     const bestLoss = computeScore({ result: "loss", humanMoves: 100000, humanCapture: 1000 });
     check(bestLoss === 499, "loss is capped at 499", bestLoss);
     check(bestLoss < draw && draw < worstWin, "loss < draw < win", [bestLoss, draw, worstWin]);
+  }],
+
+  ["computeScore: difficulty scales each result and rounds down", async () => {
+    const cases = [
+      [{ result: "win", humanMoves: 25, humanCapture: 0 }, [537, 806, 1075]],
+      [{ result: "draw", humanMoves: 0, humanCapture: 0 }, [250, 375, 500]],
+      [{ result: "loss", humanMoves: 30, humanCapture: 2 }, [20, 30, 40]],
+      [{ result: "loss", humanMoves: 10000, humanCapture: 1000 }, [249, 374, 499]],
+    ];
+    for (const [game, expected] of cases) {
+      ["easy", "medium", "hard"].forEach((difficulty, i) => {
+        const score = computeScore({ ...game, difficulty });
+        check(score === expected[i], `${game.result} on ${difficulty} = ${expected[i]}`, score);
+      });
+    }
+  }],
+
+  ["recordGame: saves difficulty and rejects invalid difficulty without changes", async () => {
+    reset();
+    const id = addUser("difficulty");
+    for (const difficulty of ["easy", "medium", "hard"]) {
+      play(id, { ...win25, difficulty });
+    }
+    const rows = db.prepare("SELECT difficulty, score FROM games ORDER BY id").all();
+    check(JSON.stringify(rows) === JSON.stringify([
+      { difficulty: "easy", score: 537 }, { difficulty: "medium", score: 806 },
+      { difficulty: "hard", score: 1075 },
+    ]), "saved difficulties and scaled scores", rows);
+    for (const difficulty of ["invalid", "__proto__", null]) {
+      let threw = false;
+      try { play(id, { ...win25, difficulty }); } catch (e) { threw = true; }
+      check(threw, "invalid difficulty rejected", difficulty);
+    }
+    const count = db.prepare("SELECT COUNT(*) AS n FROM games").get().n;
+    const wins = db.prepare("SELECT wins FROM users WHERE id = ?").get(id).wins;
+    check(count === 3 && wins === 3, "invalid difficulty leaves rows and counters untouched", { count, wins });
+  }],
+
+  ["database: migrates existing games without changing historical scores", async () => {
+    const legacyPath = path.join(os.tmpdir(), `gomoku_legacy_${process.pid}.db`);
+    const Database = require("better-sqlite3");
+    const legacy = new Database(legacyPath);
+    try {
+      legacy.exec(`CREATE TABLE games (
+        id INTEGER PRIMARY KEY, user_id INTEGER, mode TEXT, human_color TEXT,
+        result TEXT, human_moves INTEGER, human_captures INTEGER,
+        ai_captures INTEGER, score INTEGER, finished_at TEXT
+      ); INSERT INTO games (user_id, mode, result, score) VALUES (1, 'pvai', 'win', 1075);`);
+      const migrated = spawnSync(process.execPath, ["-e", `require(${JSON.stringify(path.join(BACKEND, "db.js"))}).close()`], {
+        env: { ...process.env, GOMOKU_DB: legacyPath }, encoding: "utf8",
+      });
+      check(migrated.status === 0, "migration succeeds", migrated.stderr);
+      const row = legacy.prepare("SELECT difficulty, score FROM games").get();
+      check(row.difficulty === "hard" && row.score === 1075, "old game keeps score and defaults to hard", row);
+    } finally {
+      legacy.close();
+      for (const ext of ["", "-wal", "-shm"]) fs.rmSync(legacyPath + ext, { force: true });
+    }
   }],
 
   // --- recordGame ---
@@ -183,6 +241,22 @@ const tests = [
       "exactly id, username, avatar_url, best_score, wins, games", keys);
     check(!r.text.includes(SECRET) && !r.text.includes("token"), "no token or hash anywhere in the response", r.text);
     check(typeof r.data[0].best_score === "number" && typeof r.data[0].wins === "number", "numbers, not strings", r.data[0]);
+  }],
+
+  ["topThree: uses difficulty-adjusted scores and returns the top three", async () => {
+    reset();
+    play(addUser("easy"), { ...win25, difficulty: "easy" });
+    play(addUser("medium"), { ...win25, difficulty: "medium" });
+    play(addUser("hard"), { ...win25, difficulty: "hard" });
+    play(addUser("fourth"), { humanMoves: 1, difficulty: "hard" });
+    const response = await fetch(`${URL}/topThree`);
+    const rows = await response.json();
+    check(response.status === 200, "200", response.status);
+    check(JSON.stringify(names(rows)) === '["hard","medium","easy"]', "top three by adjusted score", rows);
+    check(rows[0].best_score === 1075 && rows[1].best_score === 806 && rows[2].best_score === 537,
+      "difficulty-adjusted scores", rows);
+    const full = await board();
+    check(JSON.stringify(rows) === JSON.stringify(full.data.slice(0, 3)), "same order as full leaderboard", rows);
   }],
 
   ["leaderboard: GET only (POST gets the JSON 404)", async () => {

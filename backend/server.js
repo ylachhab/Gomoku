@@ -121,6 +121,7 @@ wss.on("connection", (ws) => {
       const score = recordGame({
         userId: game.user.id,
         mode: "pvai",
+        difficulty: game.difficulty,
         humanColor: game.humanColor,
         result,
         humanMoves: game.humanMoves,
