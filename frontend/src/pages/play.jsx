@@ -247,7 +247,9 @@ export default function Play() {
       if (msg.capturesBlack !== undefined) {
         setCaptures({ black: msg.capturesBlack, white: msg.capturesWhite });
       }
-      if (msg.timeMs) setAiTime(msg.timeMs / 1000);
+      if (typeof msg.timeMs === 'number' && Number.isFinite(msg.timeMs)) {
+        setAiTime(msg.timeMs / 1000);
+      }
 
       if (msg.result === 'WIN_ALIGNMENT' || msg.result === 'WIN_CAPTURE') {
         const how = msg.result === 'WIN_ALIGNMENT' ? 'alignment' : 'capture';
@@ -476,6 +478,7 @@ export default function Play() {
       <div className="relative z-10 w-full max-w-[1400px] flex flex-col xl:flex-row items-center justify-center gap-6">
         <LeftPanel
           mode={mode}
+          difficulty={(gameConfigRef.current.difficulty || 'hard').toLowerCase()}
           captures={captures}
           aiTime={aiTime}
           thinking={thinking}
@@ -503,7 +506,7 @@ export default function Play() {
   );
 }
 
-function LeftPanel({ mode, captures, aiTime, thinking, profile, playerOneName, playerTwoName, playerOneAvatar, playerTwoAvatar, playerOneColor, playerTwoColor, onReset, onHint, hintMove, hintLoading, hintDisabled }) {
+function LeftPanel({ mode, difficulty, captures, aiTime, thinking, profile, playerOneName, playerTwoName, playerOneAvatar, playerTwoAvatar, playerOneColor, playerTwoColor, onReset, onHint, hintMove, hintLoading, hintDisabled }) {
   return (
     <div className="relative w-full xl:w-72 h-auto xl:h-[80vh] max-h-[850px] bg-card rounded-2xl p-4 lg:p-5 flex flex-col gap-4 shadow-lg">
       {/* Mode Label Display */}
@@ -539,7 +542,7 @@ function LeftPanel({ mode, captures, aiTime, thinking, profile, playerOneName, p
       </div>
 
       {/* AI timer (Only show if mode is pvai) */}
-      {mode === 'pvai' && <AiTimer aiTime={aiTime} thinking={thinking} />}
+      {mode === 'pvai' && <AiTimer aiTime={aiTime} thinking={thinking} difficulty={difficulty} />}
 
       {/* Move suggestion hint */}
       {mode !== 'aivai' && (
@@ -587,10 +590,9 @@ function LeftPanel({ mode, captures, aiTime, thinking, profile, playerOneName, p
   );
 }
 
-const TIMER_MAX = 1;
-
-function AiTimer({ aiTime, thinking }) {
+function AiTimer({ aiTime, thinking, difficulty }) {
   const hasTime = aiTime !== null;
+  const displayMilliseconds = difficulty === 'easy' || difficulty === 'medium';
   return (
     <div className="bg-[#232C22]/40 text-text-black rounded-xl p-3 shadow-md">
       <p className="text-[11px] uppercase tracking-[0.2em] opacity-70 mb-2">
@@ -602,9 +604,13 @@ function AiTimer({ aiTime, thinking }) {
         ) : (
           <>
             <span className={`text-xl xl:text-2xl font-bold ${hasTime ? "" : "opacity-40"}`}>
-              {hasTime ? aiTime.toFixed(2) : "--"}
+              {hasTime
+                ? (displayMilliseconds ? aiTime * 1000 : aiTime).toFixed(2)
+                : "--"}
             </span>
-            <span className={`ml-1 text-xl xl:text-2xl ${hasTime ? "opacity-80" : "opacity-40"}`}>s</span>
+            <span className={`ml-1 text-xl xl:text-2xl ${hasTime ? "opacity-80" : "opacity-40"}`}>
+              {displayMilliseconds ? 'ms' : 's'}
+            </span>
           </>
         )}
       </div>
