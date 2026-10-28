@@ -62,6 +62,7 @@ int main()
     Cell aiColor = WHITE;
     Cell humanColor = BLACK;
     bool pvai = true;
+    bool aivai = false;
     bool gameOver = false;
     AI ai(board, aiColor);
 
@@ -94,6 +95,11 @@ int main()
                     continue;
                 }
 
+                if (aivai)
+                {
+                    sendError("NOT_YOUR_TURN", "Both players are AI-controlled");
+                    continue;
+                }
                 if (pvai && board.getplayer() != humanColor)
                 {
                     sendError("NOT_YOUR_TURN", "It is the AI's turn");
@@ -128,17 +134,22 @@ int main()
                     sendError("GAME_OVER", "The game is over, start a new one");
                     continue;
                 }
-                if (!pvai)
+                if (!pvai && !aivai)
                 {
-                    sendError("INVALID", "AI_MOVE is only available in pvai mode");
+                    sendError("INVALID", "AI_MOVE is only available in pvai or aivai mode");
                     continue;
                 }
-                if (board.getplayer() != aiColor)
+                if (pvai && board.getplayer() != aiColor)
                 {
                     sendError("NOT_YOUR_TURN", "It is the human's turn");
                     continue;
                 }
 
+                if (aivai)
+                {
+                    ai.setColor(board.getplayer());
+                    ai.resetSearch();
+                }
                 auto start = std::chrono::steady_clock::now();
                 std::pair<int, int> move = ai.findBestAIMove();
                 auto end = std::chrono::steady_clock::now();
@@ -179,6 +190,11 @@ int main()
                     sendError("GAME_OVER", "The game is over, start a new one");
                     continue;
                 }
+                if (aivai)
+                {
+                    sendError("NOT_YOUR_TURN", "Both players are AI-controlled");
+                    continue;
+                }
                 if (pvai && board.getplayer() != humanColor)
                 {
                     sendError("NOT_YOUR_TURN", "It is the human's turn");
@@ -215,9 +231,9 @@ int main()
                 if (difficulty.empty()) // if difficulty empty set it to hard
                     difficulty = "hard";
 
-                if (mode != "pvai" && mode != "pvp")
+                if (mode != "pvai" && mode != "pvp" && mode != "aivai")
                 {
-                    sendError("INVALID", "Mode must be pvai or pvp");
+                    sendError("INVALID", "Mode must be pvai, pvp or aivai");
                     continue;
                 }
                 if (color != "black" && color != "white")
@@ -232,6 +248,7 @@ int main()
                 }
 
                 pvai = (mode == "pvai");
+                aivai = (mode == "aivai");
                 humanColor = (color == "black") ? BLACK : WHITE;
                 aiColor = (humanColor == BLACK) ? WHITE : BLACK;
                 ai.setColor(aiColor);

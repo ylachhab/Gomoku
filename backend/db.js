@@ -36,6 +36,7 @@ db.exec(`
     human_captures INTEGER NOT NULL,    -- pairs/stones the human captured
     ai_captures INTEGER NOT NULL,
     score INTEGER NOT NULL,
+    difficulty TEXT NOT NULL DEFAULT 'hard',            -- 'easy' | 'medium' | 'hard'
     finished_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   );
   CREATE INDEX IF NOT EXISTS idx_games_user ON games(user_id);
@@ -55,6 +56,10 @@ if (!columns.includes("password_hash")) {
 
 // Remove hint tracking from databases created with the old schema.
 const gameColumns = db.prepare("PRAGMA table_info(games)").all();
+// Games recorded before difficulty was stored used the current hard-mode score.
+if (!gameColumns.some((column) => column.name === "difficulty")) {
+  db.exec("ALTER TABLE games ADD COLUMN difficulty TEXT NOT NULL DEFAULT 'hard'");
+}
 if (gameColumns.some((column) => column.name === "assisted")) {
   db.exec("ALTER TABLE games DROP COLUMN assisted");
 }

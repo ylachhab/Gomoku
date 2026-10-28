@@ -4,9 +4,10 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node test/test_leaderboard.js && node test/test_record.js && node test/test_multi.js",
+    "test": "node test/test_leaderboard.js && node test/test_record.js && node test/test_multi.js && node test/test_aivai.js",
     "test:leaderboard": "node test/test_leaderboard.js",
     "test:record": "node test/test_record.js",
+    "test:aivai": "node test/test_aivai.js",
     "test:multi": "node test/test_multi.js",
     "test:api": "node test/test_api.js",
     "test:ws": "node test/test_client.js"

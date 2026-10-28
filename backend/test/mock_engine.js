@@ -9,13 +9,14 @@ const rl = readline.createInterface({ input: process.stdin });
 const capsBlack = Number(process.env.MOCK_CAPTURES_BLACK || 0);
 const capsWhite = Number(process.env.MOCK_CAPTURES_WHITE || 0);
 
-let board, turn, humanColor, aiColor, pvai, gameOver, aiNext;
+let board, turn, humanColor, aiColor, pvai, aivai, gameOver, aiNext;
 function reset(mode, color) {
   board = new Map();
   turn = "BLACK";
   gameOver = false;
   aiNext = 0;
   pvai = mode === "pvai";
+  aivai = mode === "aivai";
   humanColor = color === "white" ? "WHITE" : "BLACK";
   aiColor = humanColor === "BLACK" ? "WHITE" : "BLACK";
 }
@@ -59,16 +60,25 @@ rl.on("line", (line) => {
     const x = Number(a), y = Number(b);
     if (!Number.isInteger(x) || !Number.isInteger(y)) return err("INVALID", "bad coordinates");
     if (gameOver) return err("GAME_OVER", "The game is over");
+    if (aivai) return err("NOT_YOUR_TURN", "AI vs AI");
     if (pvai && turn !== humanColor) return err("NOT_YOUR_TURN", "AI's turn");
     place(x, y);
   } else if (cmd === "AI_MOVE") {
     if (gameOver) return err("GAME_OVER", "The game is over");
-    if (!pvai) return err("INVALID", "pvai only");
-    if (turn !== aiColor) return err("NOT_YOUR_TURN", "human's turn");
-    while (board.has(key(0, aiNext))) aiNext++;
-    place(0, aiNext++, { timeMs: 1 });
+    if (!pvai && !aivai) return err("INVALID", "AI mode only");
+    if (pvai && turn !== aiColor) return err("NOT_YOUR_TURN", "human's turn");
+    if (aivai) {
+      const x = turn === "BLACK" ? 0 : 1;
+      let y = 0;
+      while (board.has(key(x, y))) y++;
+      setTimeout(() => place(x, y, { timeMs: 20 }), 20);
+    } else {
+      while (board.has(key(0, aiNext))) aiNext++;
+      place(0, aiNext++, { timeMs: 1 });
+    }
   } else if (cmd === "HINT") {
     if (gameOver) return err("GAME_OVER", "The game is over");
+    if (aivai) return err("NOT_YOUR_TURN", "AI vs AI");
     if (pvai && turn !== humanColor) return err("NOT_YOUR_TURN", "AI's turn");
     out({ type: "suggest", x: 18, y: 18, player: turn, timeMs: 1 });
   }

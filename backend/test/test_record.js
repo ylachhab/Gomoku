@@ -145,6 +145,22 @@ const mockTests = [
     check(k.wins === 1 && k.losses === 0 && k.draws === 0, "wins = 1", k);
   }],
 
+  ["difficulty from new_game is saved and used in the recorded score", async () => {
+    for (const [difficulty, expectedScore] of [["easy", 547], ["medium", 821], ["hard", 1095]]) {
+      reset();
+      const u = addUser(`winner_${difficulty}`);
+      const c = await connect(MOCK_PORT);
+      await newGame(c, user(u, { mode: "pvai", difficulty }));
+      for (let i = 0; i < 5; i++) await humanMove(c, 9, 9 + i);
+      const rec = await recorded(c);
+      check(msgOk(rec, rec && rec.score === expectedScore), "scaled recorded score", rec);
+      const g = games()[0];
+      check(g.difficulty === difficulty && g.score === expectedScore,
+        "selected difficulty and adjusted score persisted", g);
+      c.close();
+    }
+  }],
+
   ["AI wins (human BLACK) -> recorded: loss, 5 moves, score 15", async () => {
     reset();
     const u = addUser("hlose");
