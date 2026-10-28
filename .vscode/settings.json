@@ -9,5 +9,6 @@
   },
   "[javascriptreact]": {
     "editor.defaultFormatter": "vscode.typescript-language-features"
-  }
+  },
+  "cmake.sourceDirectory": "/Users/yasminelachhab/Develep/Gomoku/engine/src/SFML"
 }
