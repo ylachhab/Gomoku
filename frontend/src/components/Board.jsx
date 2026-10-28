@@ -68,7 +68,7 @@ export default function Board({ board, lastMove, hintMove, onCellClick, disabled
     <div ref={containerRef} className="bg-[#8a5a3a] p-6 sm:p-10 rounded-xl shadow-2xl w-full flex justify-center overflow-x-auto">
       <div className="relative" style={{ width: boardPixels, height: boardPixels }}>
         {/* Column labels (top) */}
-        <div className="absolute -top-7 -left-1 -right-6 flex justify-between text-text-light text-[10px] sm:text-xs">
+        <div className="absolute -top-7 -left-4 -right-4 flex justify-between text-text-light text-[10px] sm:text-xs">
           {Array.from({ length: BOARD_SIZE }, (_, i) => (
             <span key={i} style={{ width: cellSize }} className="flex text-center font-semibold justify-center">{i + 1}</span>
           ))}
