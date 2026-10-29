@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import Board from '../components/Board';
 import GameSetupModal from '../components/GameSetupModal';
 import WinPopup from '../components/WinPopup';
-import { useBlocker, useLocation } from 'react-router-dom';
+import { Link, useBlocker, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import { FaLightbulb } from 'react-icons/fa';
 
@@ -500,7 +500,7 @@ export default function Play() {
           <Board board={board} lastMove={lastMove} hintMove={hintMove} onCellClick={handleCellClick} />
         </div>
 
-        <RightPanel mode={mode} moves={moves} status={status} />
+        <RightPanel mode={mode} difficulty={gameConfigRef.current.difficulty || 'hard'} moves={moves} status={status} />
       </div>
     </div>
   );
@@ -644,8 +644,9 @@ function PlayerCard({ name, color, label, captures, image, stone }) {
   );
 }
 
-function RightPanel({ mode, moves, status }) {
+function RightPanel({ mode, difficulty, moves, status }) {
   const isAlert = status.startsWith('Illegal move:') || status.startsWith('Error:');
+  const difficultyLabel = difficulty ? difficulty.charAt(0).toUpperCase() + difficulty.slice(1) : 'Hard';
 
   return (
     <div className="relative w-full xl:w-72 h-[300px] xl:h-[80vh] max-h-[850px] bg-card rounded-2xl p-4 lg:p-5 flex flex-col gap-4 shadow-lg">
@@ -653,8 +654,10 @@ function RightPanel({ mode, moves, status }) {
         <h3 className="font-semibold mb-2">Game Info</h3>
         <div className="text-xs xl:text-sm space-y-1.5 text-text/80">
           <div className="flex justify-between"><span>Board Size</span><span>19 × 19</span></div>
-          <div className="flex justify-between"><span>Rules</span><span>Standard</span></div>
-          <div className="flex justify-between"><span>Mode</span><span>{mode === 'pvp' ? "Local PvP" : "VS AI"}</span></div>
+          <div className="flex justify-between items-center"><span>Rules</span><Link to="/rules" className="font-medium text-[#3E3224] underline underline-offset-2 hover:text-[#A85848]">See Rules</Link></div>
+          {mode === 'pvai' && (
+            <div className="flex justify-between"><span>Difficulty</span><span>{difficultyLabel}</span></div>
+          )}
         </div>
       </div>
 
