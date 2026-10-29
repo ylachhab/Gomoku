@@ -21,12 +21,12 @@ export default function Home() {
       <div className="w-full max-w-6xl mx-auto flex flex-col justify-center items-center px-4 py-8 z-10 flex-grow pb-32">
 
         {/* Title */}
-        <h1 className="font-finger text-7xl md:text-8xl text-text tracking-wider mb-1 text-center [-webkit-text-stroke:1.2px_var(--color-text)]">
+        <h1 className="hidden min-[356px]:block font-finger text-[4.5rem] sm:text-7xl md:text-8xl lg:text-[8rem] xl:text-[9rem] 2xl:text-[10rem] text-text tracking-wider mb-1 text-center [-webkit-text-stroke:1.2px_var(--color-text)]">
           GOMOKU
         </h1>
 
         {/* Subtitle */}
-        <p className="font-arya font-bold text-text text-lg md:text-2xl mb-12 md:mb-10 tracking-wide text-center px-2">
+        <p className="hidden min-[356px]:block font-arya font-bold text-text text-lg md:text-2xl mb-12 md:mb-10 tracking-wide text-center px-2">
           Five stones. Endless possibilities.
         </p>
 
