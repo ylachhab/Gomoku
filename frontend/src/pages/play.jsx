@@ -59,6 +59,8 @@ export default function Play() {
   const [lastMove, setLastMove] = useState(null);
   const [hintMove, setHintMove] = useState(null);
   const [hintLoading, setHintLoading] = useState(false);
+  const [hintError, setHintError] = useState(null);
+  const [boardAlert, setBoardAlert] = useState(null);
   const [moves, setMoves] = useState([]);
   const [captures, setCaptures] = useState({ black: 0, white: 0 });
   const [status, setStatus] = useState("Connecting...");
@@ -92,6 +94,12 @@ export default function Play() {
       placeSoundRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    if (!boardAlert) return undefined;
+    const timeoutId = setTimeout(() => setBoardAlert(null), 2800);
+    return () => clearTimeout(timeoutId);
+  }, [boardAlert]);
 
   const winnerName = winner
     ? (() => {
@@ -172,6 +180,8 @@ export default function Play() {
     setGameOver(false);
     setHintMove(null);
     setHintLoading(false);
+    setHintError(null);
+    setBoardAlert(null);
     const ws = wsRef.current;
     if (ws && ws.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify(payload));
@@ -190,6 +200,8 @@ export default function Play() {
       setLastMove(null);
       setHintMove(null);
       setHintLoading(false);
+      setHintError(null);
+      setBoardAlert(null);
       setMoves([]);
       setCaptures({ black: 0, white: 0 });
       setAiTime(null);
@@ -210,10 +222,12 @@ export default function Play() {
     function handleMove(msg) {
       if (!LEGAL_MOVE_RESULTS.has(msg.result)) {
         const rejectionMessages = {
-          OCCUPIED: 'Illegal move: that intersection is already occupied',
-          DOUBLE_THREE: 'Illegal move: double-three is not allowed',
+          OCCUPIED: 'That intersection is already occupied.',
+          DOUBLE_THREE: 'This move creates a double-three.',
+          INVALID: 'This move is not allowed by the rules.',
         };
-        setStatus(rejectionMessages[msg.result] || `Illegal move: ${msg.result || 'move rejected'}`);
+        const reason = rejectionMessages[msg.result] || 'This move violates the rules.';
+        setBoardAlert({ title: 'Illegal move', reason });
         setWaiting(false);
         return;
       }
@@ -329,6 +343,7 @@ export default function Play() {
       const msg = JSON.parse(event.data);
       if (msg.type === 'new_game') return resetLocal();
       if (msg.type === 'suggest') {
+        setHintError(null);
         if (Number.isInteger(msg.x) && Number.isInteger(msg.y) && msg.x >= 0 && msg.x < SIZE && msg.y >= 0 && msg.y < SIZE) {
           setHintMove({ x: msg.x, y: msg.y });
         }
@@ -336,6 +351,13 @@ export default function Play() {
         return;
       }
       if (msg.type === 'error') {
+        if (msg.code === 'HINT_LIMIT_REACHED') {
+          setHintError('You used all 5 hints for this game.');
+          setHintMove(null);
+          setHintLoading(false);
+          setWaiting(false);
+          return;
+        }
         setStatus(`Error: ${msg.message || 'move rejected'}`);
         setWaiting(false);
         setHintLoading(false);
@@ -358,6 +380,7 @@ export default function Play() {
     const ws = wsRef.current;
     if (mode === 'aivai' || gameOver || waiting || !ws || ws.readyState !== WebSocket.OPEN) return;
     setHintMove(null);
+    setHintError(null);
     setHintLoading(true);
     ws.send(JSON.stringify({ type: 'hint' }));
   }
@@ -493,20 +516,38 @@ export default function Play() {
           onHint={handleHintRequest}
           hintMove={hintMove}
           hintLoading={hintLoading}
-          hintDisabled={waiting || gameOver}
+          hintError={hintError}
+          hintDisabled={waiting || gameOver || Boolean(hintError)}
         />
 
-        <div className="flex items-center justify-center w-full max-w-[700px] overflow-auto">
-          <Board board={board} lastMove={lastMove} hintMove={hintMove} onCellClick={handleCellClick} />
+        <div className="w-full max-w-[700px]">
+          {boardAlert && (
+            <div
+              role="alert"
+              className="mb-3 rounded-xl border border-red-300 bg-red-100 px-3 py-2 text-sm text-red-900 shadow-sm"
+            >
+              <div className="font-semibold">{boardAlert.title}</div>
+              <div className="text-xs text-red-800">{boardAlert.reason}</div>
+            </div>
+          )}
+          <div className="flex items-center justify-center overflow-auto">
+            <Board board={board} lastMove={lastMove} hintMove={hintMove} onCellClick={handleCellClick} />
+          </div>
         </div>
 
-        <RightPanel mode={mode} difficulty={gameConfigRef.current.difficulty || 'hard'} moves={moves} status={status} />
+        <RightPanel
+          mode={mode}
+          difficulty={gameConfigRef.current.difficulty || 'hard'}
+          moves={moves}
+          status={status}
+          humanColor={humanColor}
+        />
       </div>
     </div>
   );
 }
 
-function LeftPanel({ mode, difficulty, captures, aiTime, thinking, profile, playerOneName, playerTwoName, playerOneAvatar, playerTwoAvatar, playerOneColor, playerTwoColor, onReset, onHint, hintMove, hintLoading, hintDisabled }) {
+function LeftPanel({ mode, difficulty, captures, aiTime, thinking, profile, playerOneName, playerTwoName, playerOneAvatar, playerTwoAvatar, playerOneColor, playerTwoColor, onReset, onHint, hintMove, hintLoading, hintError, hintDisabled }) {
   return (
     <div className="relative w-full xl:w-72 h-auto xl:h-[80vh] max-h-[850px] bg-card rounded-2xl p-4 lg:p-5 flex flex-col gap-4 shadow-lg">
       {/* Mode Label Display */}
@@ -552,14 +593,16 @@ function LeftPanel({ mode, difficulty, captures, aiTime, thinking, profile, play
             <h3 className="font-serif text-base font-bold">Move Suggestion</h3>
           </div>
           <p className="ml-7 mt-1 text-xs leading-relaxed text-[#6F5E49]">
-            {hintMove
-              ? 'Your move suggestion is highlighted on the board.'
-              : 'Click Hint to get a suggestion.'}
+            {hintError
+              ? 'You can still play, but no more hints remain this game.'
+              : hintMove
+                ? 'Your move suggestion is highlighted on the board.'
+                : 'Click Hint to get a suggestion.'}
           </p>
           <button
             type="button"
             onClick={onHint}
-            disabled={hintDisabled || hintLoading}
+            disabled={hintDisabled || hintLoading || Boolean(hintError)}
             aria-label={hintMove ? 'Get another move suggestion' : 'Get a move suggestion'}
             className="group relative ml-auto mt-1 block aspect-[3.2/1] w-full max-w-[132px] overflow-hidden rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60"
           >
@@ -571,11 +614,13 @@ function LeftPanel({ mode, difficulty, captures, aiTime, thinking, profile, play
             />
           </button>
           <p className="min-h-5 pt-1 text-center text-xs text-[#6F5E49]" aria-live="polite">
-            {hintLoading
-              ? 'Finding a move...'
-              : hintMove
-                ? `Suggested move: ${hintMove.x + 1}, ${hintMove.y + 1}`
-                : ''}
+            {hintError
+              ? 'You used all your hints.'
+              : hintLoading
+                ? 'Finding a move...'
+                : hintMove
+                  ? `Suggested move: ${hintMove.x + 1}, ${hintMove.y + 1}`
+                  : ''}
           </p>
         </div>
       )}
@@ -644,9 +689,22 @@ function PlayerCard({ name, color, label, captures, image, stone }) {
   );
 }
 
-function RightPanel({ mode, difficulty, moves, status }) {
+function RightPanel({ mode, difficulty, moves, status, humanColor }) {
   const isAlert = status.startsWith('Illegal move:') || status.startsWith('Error:');
   const difficultyLabel = difficulty ? difficulty.charAt(0).toUpperCase() + difficulty.slice(1) : 'Hard';
+
+  const activeStoneColor = (() => {
+    if (isAlert) return null;
+    const text = status.toLowerCase();
+
+    if (text.includes('white')) return 'white';
+    if (text.includes('black')) return 'black';
+    if (text.includes('your turn')) return String(humanColor || 'black').toLowerCase();
+    if (text.includes('ai thinking')) {
+      return String(humanColor || 'black').toLowerCase() === 'black' ? 'white' : 'black';
+    }
+    return 'black';
+  })();
 
   return (
     <div className="relative w-full xl:w-72 h-[300px] xl:h-[80vh] max-h-[850px] bg-card rounded-2xl p-4 lg:p-5 flex flex-col gap-4 shadow-lg">
@@ -666,7 +724,11 @@ function RightPanel({ mode, difficulty, moves, status }) {
         <div className="text-xs xl:text-sm space-y-1">
           {moves.map((m) => (
             <div key={m.num} className="flex items-center gap-2 text-text/80">
-              <span className="w-4 text-text/40">{m.num}</span>
+              <img
+                src="/flower.png"
+                alt="Move marker"
+                className="h-2.5 w-2.5 xl:h-3 xl:w-3 object-contain"
+              />
               <img
                 src={m.player === "black" ? "/stones/blackStone.png" : "/stones/whiteStone.png"}
                 alt={m.player}
@@ -681,9 +743,17 @@ function RightPanel({ mode, difficulty, moves, status }) {
       <div
         role={isAlert ? 'alert' : 'status'}
         aria-live={isAlert ? 'assertive' : 'polite'}
-        className={`${isAlert ? 'bg-red-100 text-red-900 border border-red-300' : 'bg-black/5'} rounded-xl p-2.5 xl:p-3 flex items-center gap-2 text-xs xl:text-sm font-medium`}
+        className={`${isAlert ? 'bg-red-100 text-red-900 border border-red-300' : 'bg-black/5'} rounded-xl p-2.5 xl:p-3 flex items-center gap-2 text-xs xl:text-sm font-medium max-w-full`}
       >
-        <span className={`inline-block w-3 h-3 rounded-full flex-shrink-0 ${isAlert ? 'bg-red-600' : 'bg-black'}`} />
+        {isAlert ? (
+          <span className="inline-block h-3 w-3 flex-shrink-0 rounded-full bg-red-600" />
+        ) : (
+          <img
+            src={activeStoneColor === 'white' ? '/stones/whiteStone.png' : '/stones/blackStone.png'}
+            alt={activeStoneColor === 'white' ? 'White stone' : 'Black stone'}
+            className="h-5 w-5 flex-shrink-0 object-cover"
+          />
+        )}
         <span className="truncate">{status}</span>
       </div>
     </div>

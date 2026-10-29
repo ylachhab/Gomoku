@@ -35,12 +35,12 @@ export default function GameSetupModal({ isOpen, onClose, onStartGame }) {
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,_rgba(255,255,255,0.35),_transparent_34%)] pointer-events-none" />
 
         {/* Close Button */}
-        <button
+        {/* <button
           onClick={onClose}
           className="absolute top-5 right-5 z-30 rounded-full bg-[#E3D0B9]/60 p-2 text-[#736B5E] transition hover:bg-[#E3D0B9] hover:text-[#2b2b22] cursor-pointer"
         >
           <FaTimes className="text-sm" />
-        </button>
+        </button> */}
 
         {/* Left Side: Options & Controls */}
         <div className="relative z-10 w-full md:w-3/5 p-6 sm:p-8 flex flex-col justify-between">
