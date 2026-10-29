@@ -9,7 +9,7 @@ export default function WinPopup({ winnerName, winnerAvatar, winnerColor, mode, 
         ? `${winnerName} win this game.`
         : isAiWin
             ? `You lost the game to ${winnerName}.`
-            : `Congratulations! ${winnerName} you win his round.`;
+            : `Congratulations! ${winnerName} you win this round.`;
 
     return (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#1b1a18]/55 backdrop-blur-sm px-4">
