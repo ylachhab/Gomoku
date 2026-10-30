@@ -38,6 +38,11 @@ app.use((err, req, res, next) => {
 });
 
 // Start server
-app.listen(PORT, () => {
+app.listen(PORT, (error) => {
+  if (error) {
+    console.error(`API failed to start: ${error.message}`);
+    process.exitCode = 1;
+    return;
+  }
   console.log(`API running on http://localhost:${PORT}`);
 });

@@ -4,6 +4,9 @@
 #include <sstream>
 #include <string>
 #include <stdexcept>
+#include <cstdio>
+#include <cstdlib>
+#include <new>
 
 std::string resultToString(MoveResult r)
 {
@@ -58,17 +61,17 @@ void sendError(const std::string &code, const std::string &message)
 
 int main()
 {
-    Rules board;
-    Cell aiColor = WHITE;
-    Cell humanColor = BLACK;
-    bool pvai = true;
-    bool aivai = false;
-    bool gameOver = false;
-    AI ai(board, aiColor);
-
-    std::string line;
     try
     {
+        Rules board;
+        Cell aiColor = WHITE;
+        Cell humanColor = BLACK;
+        bool pvai = true;
+        bool aivai = false;
+        bool gameOver = false;
+        AI ai(board, aiColor);
+        std::string line;
+
         while (std::getline(std::cin, line))
         {
             std::istringstream iss(line);
@@ -265,13 +268,23 @@ int main()
             }
         }
     }
+    catch (const std::bad_alloc &)
+    {
+        // Keep this path allocation-free, including its diagnostic.
+        std::fputs("Error: not enough memory for the game engine.\n", stderr);
+        return EXIT_FAILURE;
+    }
     catch (const std::exception &e)
     {
-        std::cerr << "Error: " << e.what() << std::endl;
+        std::fputs("Error: ", stderr);
+        std::fputs(e.what(), stderr);
+        std::fputc('\n', stderr);
+        return EXIT_FAILURE;
     }
     catch (...)
     {
-        std::cerr << "Unknown error occurred." << std::endl;
+        std::fputs("Unknown error occurred.\n", stderr);
+        return EXIT_FAILURE;
     }
     return 0;
 }
