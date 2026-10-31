@@ -1,67 +1,54 @@
+NAME     = Gomoku
 
-# all: gui_main gui_main_ai
+CXX      = c++
+CXXFLAGS = -std=c++17 -Wall -Wextra -Werror -O3 -march=native
+CPPFLAGS = -Iengine/include -MMD -MP
 
-# # Local Game Target
-# gui_main: engine/gui_main.o engine/src/Rules.o
-# 	$(CXX) engine/gui_main.o engine/src/Rules.o -o gui_main $(SFML_LIBS)
+SRCS     = engine/server_main.cpp \
+           engine/src/Rules.cpp \
+           engine/src/AI.cpp
 
-# # AI Game Target
-# gui_main_ai: engine/gui_main_ai.o engine/src/Rules.o engine/src/AI.o
-# 	$(CXX) engine/gui_main_ai.o engine/src/Rules.o engine/src/AI.o -o gui_main_ai $(SFML_LIBS)
+OBJ_DIR  = obj
+OBJS     = $(SRCS:%.cpp=$(OBJ_DIR)/%.o)
+DEPS     = $(OBJS:.o=.d)
 
-# # Object Rules
-# engine/gui_main.o: engine/gui_main.cpp
-# 	$(CXX) $(CXXFLAGS) -c engine/gui_main.cpp -o engine/gui_main.o
+# ---- Build the program ----
 
-# engine/gui_main_ai.o: engine/gui_main_ai.cpp
-# 	$(CXX) $(CXXFLAGS) -c engine/gui_main_ai.cpp -o engine/gui_main_ai.o
-
-# engine/src/Rules.o: engine/src/Rules.cpp
-# 	$(CXX) $(CXXFLAGS) -c engine/src/Rules.cpp -o engine/src/Rules.o
-
-# engine/src/AI.o: engine/src/AI.cpp
-# 	$(CXX) $(CXXFLAGS) -c engine/src/AI.cpp -o engine/src/AI.o
-
-# # Cleanup
-# clean:
-# 	rm -f gui_main gui_main_ai engine/gui_main.o engine/gui_main_ai.o engine/src/Rules.o engine/src/AI.o
-
-
-
-NAME		= Gomoku
- 
-CXX			= c++
-CXXFLAGS	= -std=c++17 -Wall -Wextra -Werror -Iengine -O3 -march=native
-CPPFLAGS	= -Iengine/include -MMD -MP
- 
-SRC_DIR		= .
-OBJ_DIR		= obj
- 
-SRCS		= engine/server_main.cpp \
-			  engine/src/Rules.cpp \
-			  engine/src/AI.cpp
- 
-OBJS		= $(SRCS:%.cpp=$(OBJ_DIR)/%.o)
-DEPS		= $(OBJS:.o=.d)
- 
 all: $(NAME)
- 
+
 $(NAME): $(OBJS)
 	$(CXX) $(CXXFLAGS) $(OBJS) -o $(NAME)
- 
+
 $(OBJ_DIR)/%.o: %.cpp
 	@mkdir -p $(dir $@)
 	$(CXX) $(CXXFLAGS) $(CPPFLAGS) -c $< -o $@
- 
+
+# ---- Install the web dependencies (only if missing) ----
+
+install:
+	@test -d backend/node_modules  || npm --prefix backend install
+	@test -d frontend/node_modules || npm --prefix frontend install
+
+# ---- Start the game: API + WebSocket server + web interface ----
+# Open http://localhost:5173 and press Ctrl+C to stop everything.
+
+run: all install
+	@trap 'kill 0' INT TERM EXIT; \
+	node backend/api.js & \
+	node backend/server.js & \
+	(cd frontend && node node_modules/vite/bin/vite.js --port 5173 --strictPort) & \
+	wait
+
+# ---- Cleaning ----
+
 clean:
 	rm -rf $(OBJ_DIR)
- 
+
 fclean: clean
 	rm -f $(NAME)
- 
+
 re: fclean all
- 
+
 -include $(DEPS)
- 
-.PHONY: all clean fclean re
- 
+
+.PHONY: all install run clean fclean re
