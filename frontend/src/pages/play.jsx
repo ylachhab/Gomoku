@@ -175,7 +175,23 @@ export default function Play() {
     };
   }, []);
 
+  const attachAuthToPayload = (payload) => {
+    const userId = localStorage.getItem('userId');
+    const token = localStorage.getItem('token');
+
+    if (userId && token) {
+      return {
+        ...payload,
+        userId: Number(userId),
+        token,
+      };
+    }
+
+    return payload;
+  };
+
   const startGame = (payload) => {
+    const payloadWithAuth = attachAuthToPayload(payload);
     setWinner(null);
     setGameOver(false);
     setHintMove(null);
@@ -184,9 +200,9 @@ export default function Play() {
     setBoardAlert(null);
     const ws = wsRef.current;
     if (ws && ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify(payload));
+      ws.send(JSON.stringify(payloadWithAuth));
     } else {
-      pendingGameRef.current = payload;
+      pendingGameRef.current = payloadWithAuth;
     }
   };
 
@@ -434,20 +450,12 @@ export default function Play() {
           setIsSetupModalOpen(false);
           setWaiting(false);
 
-          const userId = localStorage.getItem('userId');
-          const token = localStorage.getItem('token');
-
           const payload = {
             type: 'new_game',
             mode: mode,
             difficulty: difficulty,
             humanColor: stoneColor,
           };
-
-          if (userId && token) {
-            payload.userId = Number(userId);
-            payload.token = token;
-          }
 
           startGame(payload);
         }}
