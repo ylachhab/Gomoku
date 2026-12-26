@@ -1,5 +1,8 @@
-@import url('https://fonts.googleapis.com/css2?family=Arya:wght@400;700&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Inria+Serif:ital,wght@0,300;0,400;0,700;1,300;1,400;1,700&display=swap');
+@import '@fontsource/arya/latin-400.css';
+@import '@fontsource/arya/latin-700.css';
+@import '@fontsource/inria-serif/latin-400.css';
+@import '@fontsource/inria-serif/latin-700.css';
+@import '@fontsource/inria-serif/latin-700-italic.css';
 
 @tailwind base;
 @tailwind components;

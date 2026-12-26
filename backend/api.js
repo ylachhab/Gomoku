@@ -26,6 +26,20 @@ app.use("/api/leaderboard", leaderboardRouter);
 if (hosted) {
   const dist = path.resolve(__dirname, "../frontend/dist");
   app.get("/healthz", (req, res) => res.send("ok"));
+  // Only Vite's hashed URLs can be cached permanently. Keep HTML revalidating.
+  app.use("/assets", express.static(path.join(dist, "assets"), {
+    immutable: true, maxAge: "1y",
+  }));
+  const variants = require(path.join(dist, "image-variants.json"));
+  app.get(/\.png$/, (req, res, next) => {
+    res.vary("Accept");
+    res.set("Cache-Control", "public, max-age=86400");
+    const variant = variants[req.path];
+    if (variant && req.accepts(["png", "webp"]) === "webp") {
+      return res.sendFile(variant, { root: dist });
+    }
+    next();
+  });
   app.use(express.static(dist));
   // Serve browser routes on reload, preserving real 404s for missing APIs and assets.
   app.get(["/", "/rules", "/home", "/settings", "/leaderboard", "/play"],
