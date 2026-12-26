@@ -3,7 +3,7 @@ import { FaUser, FaLock, FaEye, FaEyeSlash, FaUserPlus, FaSignInAlt } from 'reac
 import { useNavigate } from 'react-router-dom';
 
 const USERNAME_RULE = /^[a-zA-Z0-9_]{3,20}$/;
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001'; // Default to localhost if not set
+const API_URL = import.meta.env.DEV ? (import.meta.env.VITE_API_URL || '') : '';
 
 export default function Auth() {
   const navigate = useNavigate();

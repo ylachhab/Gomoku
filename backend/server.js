@@ -10,8 +10,32 @@ const { recordGame } = require("./games");
 const PORT = process.env.WS_PORT || 8080;
 const ENGINE_PATH = process.env.GOMOKU_BIN || path.join(__dirname, "..", "Gomoku");
 
-const wss = new WebSocket.Server({ port: PORT });
-console.log(`WebSocket server listening on ws://localhost:${PORT}`);
+// The hosted app shares one port for page loads, API requests and gameplay.
+function attachGameServer(server) {
+  const wss = new WebSocket.Server(server
+    ? { server, path: "/ws", maxPayload: 16384 }
+    : { port: PORT });
+  wss.on("connection", (ws, req) => {
+    // Each player needs a dedicated C++ process and a 24 MiB search table.
+    if (server && wss.clients.size > 8) {
+      ws.close(1013, "Game server busy");
+      return;
+    }
+    if (server && req.headers.origin) {
+      let host;
+      try { host = new URL(req.headers.origin).host; } catch { /* reject */ }
+      if (!host || host !== req.headers.host) {
+        ws.close(1008, "Invalid origin");
+        return;
+      }
+    }
+    handlePlayer(ws);
+  });
+  return wss;
+}
+
+module.exports = attachGameServer;
+if (require.main === module) attachGameServer();
 
 const getUser = db.prepare("SELECT id, username, token_hash FROM users WHERE id = ?");
 
@@ -42,7 +66,7 @@ let connectionCount = 0;
 
 // Every browser connection gets its OWN engine process, its own game state and
 // its own busy flag, so two players can never interfere with each other.
-wss.on("connection", (ws) => {
+function handlePlayer(ws) {
   const id = ++connectionCount;
   const log = (...args) => console.log(`[#${id}]`, ...args);
   log("client connected");
@@ -139,13 +163,11 @@ wss.on("connection", (ws) => {
     }
   }
 
-ws.on("message", (message) => {
-    console.log("📥 Server received raw message:", message.toString());
+  ws.on("message", (message) => {
     let data;
     try {
       data = JSON.parse(message.toString());
     } catch (e) {
-      console.error("❌ Failed to parse JSON:", e);
       sendError(ws, "Invalid JSON");
       return;
     }
@@ -230,7 +252,6 @@ ws.on("message", (message) => {
 
   // Relay every line this connection's engine prints back to this browser
   engineOut.on("line", (line) => {
-    log("engine said:", line);
     let msg;
     try {
       msg = JSON.parse(line);
@@ -281,4 +302,4 @@ ws.on("message", (message) => {
     log("client disconnected");
     engine.kill(); // never leave an orphan engine behind
   });
-});
+}

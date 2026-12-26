@@ -16,7 +16,7 @@ function Navbar() {
     const userId = localStorage.getItem('userId');
 
     if (userId) {
-      fetch(`http://localhost:3001/api/users/${userId}`)
+      fetch(`/api/users/${userId}`)
         .then((res) => {
           if (!res.ok) throw new Error('Failed to fetch user');
           return res.json();
@@ -48,7 +48,7 @@ function Navbar() {
     try {
       if (token) {
         // Send request to backend to invalidate token session
-        await fetch('http://localhost:3001/api/logout', {
+        await fetch('/api/logout', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

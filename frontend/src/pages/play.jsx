@@ -6,7 +6,7 @@ import { Link, useBlocker, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import { FaLightbulb } from 'react-icons/fa';
 
-const API_URL = import.meta.env.VITE_API_URL;
+const API_URL = import.meta.env.DEV ? (import.meta.env.VITE_API_URL || '') : '';
 const SIZE = 19;
 const LEGAL_MOVE_RESULTS = new Set(['OK', 'WIN_ALIGNMENT', 'WIN_CAPTURE']);
 const emptyBoard = () =>
@@ -207,7 +207,8 @@ export default function Play() {
   };
 
   useEffect(() => {
-    const ws = new WebSocket('ws://localhost:8080');
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
     wsRef.current = ws;
 
     function resetLocal() {
